@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#16256C">
+<title>Pralinowy Labirynt · Pijalnie Czekolady E.Wedel</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1080" height="1920"></canvas>
+
+  <header id="hud">
+    <img class="hud-logo" src="assets/img/logo_wedel_white.png" alt="E.Wedel">
+    <div class="hud-score">
+      <span class="lbl">Wynik</span>
+      <span id="score">0</span>
+    </div>
+    <div class="hud-best">
+      <span class="lbl">Rekord</span>
+      <span id="best">0</span>
+    </div>
+    <div class="hud-row">
+      <div id="lives" class="lives"></div>
+      <div id="levelLabel" class="level-label"></div>
+      <div id="levelDots" class="level-dots"></div>
+    </div>
+  </header>
+
+  <button id="mute" class="mute" aria-label="Wycisz dźwięk"></button>
+
+  <nav id="controls" aria-label="Sterowanie">
+    <button data-dir="left" aria-label="W lewo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button data-dir="up" aria-label="W górę"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button data-dir="down" aria-label="W dół"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    <button data-dir="right" aria-label="W prawo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </nav>
+
+  <section id="overlay"></section>
+</div>
+
+<script src="js/mazes.js"></script>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

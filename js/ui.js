@@ -1,0 +1,318 @@
+// Ekrany, HUD, sterowanie, ranking z klawiaturą ekranową, tryb kiosku.
+(function () {
+  const stage = document.getElementById('stage');
+  const overlay = document.getElementById('overlay');
+  const $ = (id) => document.getElementById(id);
+  const IDLE_LIMIT = 45; // s bez dotyku -> powrót do ekranu startowego
+  const BOARD_KEY = 'wedel_labirynt_ranking_v1';
+  const MAX_NAME = 12;
+
+  // ---------- skalowanie sceny 1080x1920 do ekranu ----------
+  let scale = 1;
+  function fit() {
+    scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
+    stage.style.transformOrigin = '50% 50%';
+    stage.style.left = '50%'; stage.style.top = '50%';
+    stage.style.marginLeft = '0'; stage.style.marginTop = '0';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // ---------- ranking ----------
+  function loadBoard() {
+    try { return JSON.parse(localStorage.getItem(BOARD_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveBoard(b) { try { localStorage.setItem(BOARD_KEY, JSON.stringify(b)); } catch (e) {} }
+  function qualifies(score) {
+    if (score <= 0) return false;
+    const b = loadBoard();
+    return b.length < 10 || score > b[b.length - 1].score;
+  }
+  function addEntry(name, score, levelReached) {
+    const b = loadBoard();
+    const e = { name, score, city: LEVELS[Math.min(levelReached, LEVELS.length - 1)].city, t: Date.now() };
+    b.push(e);
+    b.sort((a, c) => c.score - a.score || a.t - c.t);
+    const top = b.slice(0, 10);
+    saveBoard(top);
+    return top.indexOf(e);
+  }
+  const best = () => { const b = loadBoard(); return b.length ? b[0].score : 0; };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n) => n.toLocaleString('pl-PL');
+
+  // ---------- gra ----------
+  const game = new Game($('game'), {
+    onScore: (s) => { $('score').textContent = fmt(s); if (s > best()) $('best').textContent = fmt(s); },
+    onLives: (n) => renderLives(n),
+    onLevelDone: (next) => { game.loadLevel(next); updateLevelHud(); showIntro(next); },
+    onGameOver: (win) => setTimeout(() => showEnd(win), 700)
+  });
+
+  function renderLives(n) {
+    const hero = HEROES[game.heroIdx];
+    $('lives').innerHTML = Array.from({ length: Math.max(0, n) }, () => '<img src="assets/img/' + hero.img + '.png" alt="">').join('');
+  }
+  function updateLevelHud() {
+    const L = LEVELS[game.levelIdx];
+    stage.style.setProperty('--accent', L.accent);
+    $('levelLabel').innerHTML = '<span class="city">' + L.city + '</span><span class="lvl">Poziom ' + (game.levelIdx + 1) + ' / ' + LEVELS.length + '</span>';
+    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img src="assets/img/dot_' + d + '.png" alt="">').join('');
+  }
+  function resetHud() {
+    $('score').textContent = '0';
+    $('best').textContent = fmt(best());
+  }
+
+  // ---------- nakładki ----------
+  let screen = 'none';
+  let screenTimer = null;
+  function show(html, name) {
+    clearTimeout(screenTimer);
+    overlay.innerHTML = html;
+    overlay.classList.add('show');
+    screen = name;
+  }
+  function hide() { clearTimeout(screenTimer); overlay.classList.remove('show'); overlay.innerHTML = ''; screen = 'none'; }
+
+  function showStart() {
+    game.state = 'idle';
+    resetHud();
+    const heroes = HEROES.map((h, i) =>
+      '<button class="hero-card" data-hero="' + i + '"><div class="pic"><img src="assets/img/' + h.img + '.png" alt=""></div>' +
+      '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div></button>').join('');
+    const enemies = ENEMIES.map((e) =>
+      '<div class="it"><img class="ring" style="--c:' + e.color + '" src="assets/img/' + e.img + '.png" alt=""><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
+    show(
+      '<div class="screen">' +
+      '<img class="seal" id="seal" src="assets/img/seal_170.png" alt="170 lat E.Wedel">' +
+      '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
+      '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
+      '<div class="rule"></div>' +
+      '<div class="h2">Wybierz swoją pralinę</div>' +
+      '<div class="heroes">' + heroes + '</div>' +
+      '<div class="tap">Dotknij praliny, aby zagrać</div>' +
+      '<div class="rule"></div>' +
+      '<div class="legend">' +
+      '<div class="it"><img src="assets/img/dot_wisnia.png" alt=""><b>10</b><span>pralina</span></div>' +
+      '<div class="it"><img src="assets/img/powerup.png" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
+      '<div class="it"><img src="assets/img/enemy_wisnia.png" style="filter:saturate(.3) brightness(1.6)" alt=""><b>200–1600</b><span>złapana trufla</span></div>' +
+      '<div class="it"><img src="assets/img/bonus_krem.png" alt=""><b>500+</b><span>bonus na środku</span></div>' +
+      '</div>' +
+      '<div class="h2" style="margin-top:34px">Uważaj na łakome trufle</div>' +
+      '<div class="legend" style="margin-top:16px">' + enemies + '</div>' +
+      '<button class="btn ghost" id="toBoard">Ranking</button>' +
+      '</div>', 'start');
+    overlay.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', () => { Sfx.init(); Sfx.click(); startGame(+b.dataset.hero); }));
+    $('toBoard').addEventListener('click', () => { Sfx.init(); Sfx.click(); showBoard(-1, true); });
+    // ukryty reset rankingu: przytrzymaj pieczęć 170 lat przez 5 s
+    let lp = null;
+    const seal = $('seal');
+    seal.addEventListener('pointerdown', () => { lp = setTimeout(confirmReset, 5000); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => seal.addEventListener(ev, () => clearTimeout(lp)));
+  }
+
+  function confirmReset() {
+    const d = document.createElement('div');
+    d.className = 'confirm';
+    d.innerHTML = '<div class="box"><p>Wyczyścić ranking?</p><p style="font-size:30px;opacity:.8">Tej operacji nie da się cofnąć.</p><div class="btns"><button class="btn" id="cYes">Tak</button><button class="btn ghost" id="cNo" style="margin-top:44px">Nie</button></div></div>';
+    stage.appendChild(d);
+    d.querySelector('#cYes').onclick = () => { saveBoard([]); d.remove(); resetHud(); };
+    d.querySelector('#cNo').onclick = () => d.remove();
+  }
+
+  function startGame(heroIdx) {
+    game.newGame(heroIdx);
+    resetHud();
+    renderLives(game.lives);
+    updateLevelHud();
+    showIntro(0);
+  }
+
+  function showIntro(i) {
+    const L = LEVELS[i];
+    game.state = 'idle';
+    const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img src="assets/img/dot_' + d + '.png" alt=""><span>' + PRALINES[d] + '</span></div>').join('');
+    show(
+      '<div class="screen glass" style="--accent:' + L.accent + '">' +
+      '<div class="city-icon" style="color:' + L.accent + '"><svg viewBox="0 0 200 200">' + CITY_ICONS[L.icon] + '</svg></div>' +
+      '<div class="lvl-tag">Poziom ' + (i + 1) + ' z ' + LEVELS.length + '</div>' +
+      '<div class="city-name">' + L.city + '</div>' +
+      '<div class="group-name">' + L.group + '</div>' +
+      '<div class="motif">' + L.motif + '</div>' +
+      '<div class="group">' + prs + '</div>' +
+      '<div class="tap" style="margin-top:70px">Dotknij, aby zacząć</div>' +
+      '</div>', 'intro');
+    const go = () => { if (screen !== 'intro') return; hide(); game.state = 'ready'; game.readyT = 2.2; Sfx.fanfare(); };
+    overlay.querySelector('.screen').addEventListener('click', go);
+    screenTimer = setTimeout(go, 4200);
+  }
+
+  function showEnd(win) {
+    const score = game.score;
+    if (win) Sfx.win(); else Sfx.gameOver();
+    const reached = win ? LEVELS.length - 1 : game.levelIdx;
+    const head = win
+      ? '<div class="big-title">Brawo!</div><p class="note">Dotarłeś do Pijalni przez wszystkie 5 miast.</p>'
+      : '<div class="big-title">Koniec gry</div><p class="note">Dotarłeś do miasta: <b>' + LEVELS[reached].city + '</b></p>';
+    if (qualifies(score)) {
+      let name = '';
+      const rows = [
+        'QWERTYUIOP'.split(''),
+        'ASDFGHJKL'.split(''),
+        'ZXCVBNM'.split(''),
+        'ĄĆĘŁŃÓŚŹŻ'.split('')
+      ];
+      const kb = '<div class="kbd">' + rows.map((r, i) => '<div class="r' + (i === 3 ? ' pl' : '') + '">' + r.map((c) => '<button data-k="' + c + '">' + c + '</button>').join('') + '</div>').join('') +
+        '<div class="r"><button class="wide" data-k="del" style="flex:0 0 230px">⌫ Usuń</button><button class="wide" data-k=" ">Spacja</button><button class="wide ok" data-k="ok" style="flex:0 0 300px">Zapisz</button></div></div>';
+      show('<div class="screen">' + head +
+        '<div class="result-label">Twój wynik</div><div class="result">' + fmt(score) + '</div>' +
+        '<p class="note" style="margin-top:6px">Jesteś w pierwszej dziesiątce! Wpisz swój nick:</p>' +
+        '<div class="name-field" id="nameField"></div>' +
+        '<button class="btn ghost" id="skip" style="margin-top:22px">Pomiń</button>' +
+        kb + '</div>', 'name');
+      const field = $('nameField');
+      const draw = () => { field.innerHTML = name ? esc(name) + '<span class="caret"></span>' : '<span class="ph">np. Ola z Krakowa</span>'; };
+      draw();
+      const submit = () => {
+        const n = name.trim();
+        if (!n) { field.animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 200 }); return; }
+        Sfx.click();
+        const pos = addEntry(n, score, reached);
+        showBoard(pos);
+      };
+      overlay.querySelectorAll('.kbd button').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.k;
+        Sfx.key();
+        if (k === 'del') name = name.slice(0, -1);
+        else if (k === 'ok') return submit();
+        else if (name.length < MAX_NAME && !(k === ' ' && (!name || name.endsWith(' ')))) name += k;
+        draw();
+      }));
+      $('skip').addEventListener('click', () => { Sfx.click(); showBoard(-1); });
+      // fizyczna klawiatura też działa (np. przy testach)
+      showEnd.keyHandler = (e) => {
+        if (screen !== 'name') return;
+        if (e.key === 'Enter') submit();
+        else if (e.key === 'Backspace') { name = name.slice(0, -1); draw(); }
+        else if (e.key.length === 1 && name.length < MAX_NAME && /[\p{L}\p{N} ]/u.test(e.key)) { name += e.key.toUpperCase(); draw(); }
+      };
+      // auto-zapis przy porzuceniu ekranu
+      showEnd.autoSave = () => { if (name.trim()) addEntry(name.trim(), score, reached); };
+    } else {
+      show('<div class="screen">' + head +
+        '<div class="result-label">Twój wynik</div><div class="result">' + fmt(score) + '</div>' +
+        boardHtml(-1, 5) +
+        '<button class="btn" id="again">Zagraj ponownie</button>' +
+        '</div>', 'end');
+      $('again').addEventListener('click', () => { Sfx.click(); showStart(); });
+    }
+  }
+
+  function boardHtml(hl, max) {
+    const b = loadBoard().slice(0, max || 10);
+    if (!b.length) return '<div class="board"><div class="empty">Ranking jest pusty – zagraj jako pierwszy!</div></div>';
+    return '<div class="board">' + b.map((e, i) =>
+      '<div class="row' + (i === hl ? ' me' : '') + '"><span class="pos">' + (i + 1) + '.</span><span>' + esc(e.name) +
+      '<small style="font-size:24px;opacity:.6;margin-left:14px">' + esc(e.city || '') + '</small></span><span class="sc">' + fmt(e.score) + '</span></div>').join('') + '</div>';
+  }
+
+  function showBoard(hl, fromStart) {
+    show('<div class="screen">' +
+      '<img class="seal" src="assets/img/seal_170.png" alt="" style="width:200px;margin-top:70px">' +
+      '<div class="title-script" style="font-size:120px">Ranking</div>' +
+      '<div class="h2">Najlepsi łasuchowie</div>' +
+      boardHtml(hl) +
+      '<button class="btn" id="again">' + (fromStart ? 'Wróć' : 'Zagraj ponownie') + '</button>' +
+      '</div>', 'board');
+    $('again').addEventListener('click', () => { Sfx.click(); showStart(); });
+    resetHud();
+  }
+
+  // ---------- sterowanie ----------
+  let lastInput = performance.now();
+  const touch = () => { lastInput = performance.now(); };
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, touch, true));
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+  window.addEventListener('keydown', (e) => {
+    if (screen === 'name') { showEnd.keyHandler && showEnd.keyHandler(e); e.preventDefault(); return; }
+    const d = KEYMAP[e.key];
+    if (d) { game.setDir(d, true); e.preventDefault(); }
+    else if (e.key === 'm' || e.key === 'M') toggleMute();
+    else if ((e.key === 'Enter' || e.key === ' ') && screen === 'start') { Sfx.init(); startGame(0); }
+    else if ((e.key === 'Enter' || e.key === ' ') && screen === 'intro') overlay.querySelector('.screen').click();
+  });
+  window.addEventListener('keyup', (e) => { if (KEYMAP[e.key]) game.releaseDir(); });
+
+  document.querySelectorAll('#controls button').forEach((b) => {
+    const on = (e) => { e.preventDefault(); Sfx.init(); b.classList.add('on'); game.setDir(b.dataset.dir, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} };
+    const off = () => { b.classList.remove('on'); game.releaseDir(); };
+    b.addEventListener('pointerdown', on);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, off));
+  });
+
+  // przesunięcia palcem po planszy (bez odrywania palca można zmieniać kierunek)
+  let sw = null;
+  $('game').addEventListener('pointerdown', (e) => { Sfx.init(); sw = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointermove', (e) => {
+    if (!sw) return;
+    const dx = (e.clientX - sw.x) / scale, dy = (e.clientY - sw.y) / scale;
+    if (Math.hypot(dx, dy) < 34) return;
+    game.setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), false);
+    sw = { x: e.clientX, y: e.clientY };
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { sw = null; }));
+
+  // wyciszenie
+  const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>';
+  const ICON_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  const muteBtn = $('mute');
+  const drawMute = () => { muteBtn.innerHTML = Sfx.muted ? ICON_OFF : ICON_ON; };
+  function toggleMute() { Sfx.init(); Sfx.toggleMute(); drawMute(); }
+  muteBtn.addEventListener('click', toggleMute);
+  drawMute();
+
+  // ---------- tryb kiosku: powrót do startu po bezczynności ----------
+  setInterval(() => {
+    const idle = (performance.now() - lastInput) / 1000;
+    if (idle < IDLE_LIMIT) return;
+    if (screen === 'name') { showEnd.autoSave && showEnd.autoSave(); showStart(); lastInput = performance.now(); }
+    else if (screen === 'end' || screen === 'board' || screen === 'intro') { showStart(); lastInput = performance.now(); }
+    else if (screen === 'none' && idle > 90 && (game.state === 'play' || game.state === 'ready')) {
+      // porzucona gra – kończymy ją i wracamy na start
+      game.state = 'idle'; showStart(); lastInput = performance.now();
+    }
+  }, 1000);
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) last = 0; });
+
+  // ---------- pętla gry ----------
+  let last = 0;
+  function frame(ts) {
+    const dt = last ? (ts - last) / 1000 : 0;
+    last = ts;
+    game.update(dt);
+    game.render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- start: wczytaj grafiki i fonty ----------
+  const imgs = ['powerup', 'bonus_krem', 'seal_170', 'seal_gold', 'logo_wedel_white']
+    .concat(HEROES.map((h) => h.img), ENEMIES.map((e) => e.img), Object.keys(PRALINES).map((k) => 'dot_' + k));
+  const fonts = document.fonts ? Promise.all([
+    document.fonts.load('700 40px "Halis GR"'), document.fonts.load('400 40px "Halis GR"'),
+    document.fonts.load('500 40px "Halis GR"'), document.fonts.load('80px "October Storm"')
+  ]).catch(() => {}) : Promise.resolve();
+  Game.loadImages(imgs, () => {
+    fonts.then(() => {
+      game.loadLevel(0);
+      showStart();
+      requestAnimationFrame(frame);
+    });
+  });
+
+  window.__game = game; // do testów
+})();
