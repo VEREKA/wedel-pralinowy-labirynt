@@ -80,10 +80,10 @@
     game.state = 'idle';
     resetHud();
     const heroes = HEROES.map((h, i) =>
-      '<button class="hero-card" data-hero="' + i + '"><div class="pic"><img src="assets/img/' + h.img + '.png" alt=""></div>' +
+      '<button class="hero-card" data-hero="' + i + '"><canvas class="pv" data-pv="hero" data-i="' + i + '" width="240" height="240"></canvas>' +
       '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div></button>').join('');
     const enemies = ENEMIES.map((e) =>
-      '<div class="it"><img class="ring" style="--c:' + e.color + '" src="assets/img/' + e.img + '.png" alt=""><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
+      '<div class="it"><canvas class="pv" data-pv="ghost" data-i="' + ENEMIES.indexOf(e) + '" width="150" height="150"></canvas><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
     show(
       '<div class="screen">' +
       '<img class="seal" id="seal" src="assets/img/seal_170.png" alt="170 lat E.Wedel">' +
@@ -97,7 +97,7 @@
       '<div class="legend">' +
       '<div class="it"><img src="assets/img/dot_wisnia.png" alt=""><b>10</b><span>pralina</span></div>' +
       '<div class="it"><img src="assets/img/powerup.png" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
-      '<div class="it"><img src="assets/img/enemy_wisnia.png" style="filter:saturate(.3) brightness(1.6)" alt=""><b>200–1600</b><span>złapana trufla</span></div>' +
+      '<div class="it"><canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas><b>200–1600</b><span>zastygła trufla</span></div>' +
       '<div class="it"><img src="assets/img/bonus_krem.png" alt=""><b>500+</b><span>bonus na środku</span></div>' +
       '</div>' +
       '<div class="h2" style="margin-top:34px">Uważaj na łakome trufle</div>' +
@@ -127,6 +127,7 @@
     resetHud();
     renderLives(game.lives);
     updateLevelHud();
+    swipes = 0; hint.classList.remove('hidden', 'fade');
     showIntro(0);
   }
 
@@ -247,24 +248,35 @@
   });
   window.addEventListener('keyup', (e) => { if (KEYMAP[e.key]) game.releaseDir(); });
 
-  document.querySelectorAll('#controls button').forEach((b) => {
-    const on = (e) => { e.preventDefault(); Sfx.init(); b.classList.add('on'); game.setDir(b.dataset.dir, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} };
-    const off = () => { b.classList.remove('on'); game.releaseDir(); };
-    b.addEventListener('pointerdown', on);
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, off));
+  // Sterowanie gestami: przesunięcie palca w danym kierunku = skręt w tę stronę.
+  // Działa na całym ekranie, bez odrywania palca można wykonywać kolejne gesty.
+  let sw = null, swipes = 0;
+  const hint = $('hint');
+  function gestureDir(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
+  window.addEventListener('pointerdown', (e) => {
+    if (screen !== 'none' || e.target.closest('button')) return;
+    Sfx.init();
+    sw = { x: e.clientX, y: e.clientY, id: e.pointerId, used: false };
   });
-
-  // przesunięcia palcem po planszy (bez odrywania palca można zmieniać kierunek)
-  let sw = null;
-  $('game').addEventListener('pointerdown', (e) => { Sfx.init(); sw = { x: e.clientX, y: e.clientY }; });
   window.addEventListener('pointermove', (e) => {
-    if (!sw) return;
+    if (!sw || e.pointerId !== sw.id) return;
     const dx = (e.clientX - sw.x) / scale, dy = (e.clientY - sw.y) / scale;
-    if (Math.hypot(dx, dy) < 34) return;
-    game.setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), false);
-    sw = { x: e.clientX, y: e.clientY };
+    if (Math.hypot(dx, dy) < 26) return;
+    game.setDir(gestureDir(dx, dy), false);
+    sw = { x: e.clientX, y: e.clientY, id: sw.id, used: true };
+    if (++swipes === 4) hint.classList.add('fade');
   });
-  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { sw = null; }));
+  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, (e) => {
+    if (sw && e.pointerId === sw.id && !sw.used) {
+      // krótki "pstryk" bez wyraźnego ruchu – kierunek względem pozycji praliny
+      const r = $('game').getBoundingClientRect();
+      const p = game.player; const C = Game.consts;
+      const hx = r.left + (C.OX + (p.x + 0.5) * C.T) * scale, hy = r.top + (C.OY + (p.y + 0.5) * C.T) * scale;
+      const dx = e.clientX - hx, dy = e.clientY - hy;
+      if (Math.hypot(dx, dy) > 40 * scale && game.state === 'play') game.setDir(gestureDir(dx, dy), false);
+    }
+    sw = null;
+  }));
 
   // wyciszenie
   const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>';
@@ -289,6 +301,28 @@
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) last = 0; });
 
+  // ---------- żywe podglądy postaci na ekranie startowym ----------
+  function drawPreviews() {
+    const C = Game.consts, X0 = C.OX + C.T / 2, Y0 = C.OY + C.T / 2;
+    const saved = { hero: game.hero, player: game.player, state: game.state, frightT: game.frightT, inputDir: game.inputDir };
+    overlay.querySelectorAll('canvas.pv').forEach((cv) => {
+      const g = cv.getContext('2d'), i = +cv.dataset.i, kind = cv.dataset.pv;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+      const k = kind === 'hero' ? 2.55 : kind === 'ghost' ? 1.75 : 1.3;
+      g.setTransform(k, 0, 0, k, cv.width / 2 - k * X0, cv.height / 2 - k * Y0 + (kind === 'hero' ? 0 : 6 * k));
+      game.state = 'preview'; game.inputDir = null;
+      if (kind === 'hero') {
+        game.hero = HEROES[i]; game.frightT = 0;
+        game.player = { x: 0, y: 0, dir: { x: 1, y: 0 }, face: { x: 1, y: 0 }, moving: true, mouth: Math.abs(Math.sin(game.t * 5 + i)), dead: 0 };
+        game.drawPlayer(g);
+      } else {
+        game.frightT = kind === 'fright' ? 5 : 0;
+        game.drawGhost(g, { def: ENEMIES[i], idx: i, x: 0, y: 0, dir: { x: 0, y: 1 }, state: 'active', fright: kind === 'fright', bob: 0 });
+      }
+    });
+    Object.assign(game, saved);
+  }
+
   // ---------- pętla gry ----------
   let last = 0;
   function frame(ts) {
@@ -296,11 +330,12 @@
     last = ts;
     game.update(dt);
     game.render();
+    if (screen === 'start') drawPreviews();
     requestAnimationFrame(frame);
   }
 
   // ---------- start: wczytaj grafiki i fonty ----------
-  const imgs = ['powerup', 'bonus_krem', 'seal_170', 'seal_gold', 'logo_wedel_white']
+  const imgs = ['filling_karmel', 'filling_malina', 'filling_pistacja', 'powerup', 'bonus_krem', 'seal_170', 'seal_gold', 'logo_wedel_white']
     .concat(HEROES.map((h) => h.img), ENEMIES.map((e) => e.img), Object.keys(PRALINES).map((k) => 'dot_' + k));
   const fonts = document.fonts ? Promise.all([
     document.fonts.load('700 40px "Halis GR"'), document.fonts.load('400 40px "Halis GR"'),

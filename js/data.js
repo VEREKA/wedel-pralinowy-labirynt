@@ -56,17 +56,17 @@ window.LEVELS = [
 ];
 
 window.HEROES = [
-  { id: 'karmel', img: 'hero_karmel', name: 'Karmelka', desc: 'karmelowy zawijas', filling: '#C98A45', fillingDark: '#7A4520' },
-  { id: 'wstazka', img: 'hero_wstazka', name: 'Wstążka', desc: 'pomarańczowa wstążka', filling: '#E3A260', fillingDark: '#8A4E22' },
-  { id: 'paski', img: 'hero_paski', name: 'Paskuś', desc: 'mleczne paski', filling: '#D9B48A', fillingDark: '#6E4426' }
+  { id: 'karmel', img: 'hero_karmel', fill: 'filling_karmel', name: 'Karmelka', desc: 'nadzienie karmelowe', glow: '#F0A24A' },
+  { id: 'wstazka', img: 'hero_wstazka', fill: 'filling_malina', name: 'Wstążka', desc: 'nadzienie malinowe', glow: '#F48FB1' },
+  { id: 'paski', img: 'hero_paski', fill: 'filling_pistacja', name: 'Paskuś', desc: 'nadzienie pistacjowe', glow: '#B9D27A' }
 ];
 
 // Przeciwnicy: 4 całe trufle, każda z innym charakterem AI
 window.ENEMIES = [
-  { id: 'wisnia', img: 'enemy_wisnia', name: 'Wiśniak', ai: 'chase', color: '#E2384D', desc: 'goni wprost', corner: [17, -3] },
-  { id: 'malina', img: 'enemy_malina', name: 'Malinka', ai: 'ambush', color: '#F49AC1', desc: 'zachodzi od przodu', corner: [1, -3] },
-  { id: 'porzeczka', img: 'enemy_porzeczka', name: 'Porzeczka', ai: 'patrol', color: '#B88AD6', desc: 'patroluje ulice', corner: [17, 27] },
-  { id: 'marakuja', img: 'enemy_marakuja', name: 'Marakuja', ai: 'shy', color: '#F2C230', desc: 'płochliwa', corner: [1, 27] }
+  { id: 'wisnia', img: 'enemy_wisnia', name: 'Wiśniak', ai: 'chase', color: '#E2384D', choc: ['#4A2516', '#24100A'], desc: 'goni wprost', corner: [15, -3] },
+  { id: 'malina', img: 'enemy_malina', name: 'Malinka', ai: 'ambush', color: '#F49AC1', choc: ['#4C2618', '#25110A'], desc: 'zachodzi od przodu', corner: [1, -3] },
+  { id: 'porzeczka', img: 'enemy_porzeczka', name: 'Porzeczka', ai: 'patrol', color: '#C79BE6', choc: ['#7A4529', '#3E200F'], desc: 'patroluje ulice', corner: [15, 27] },
+  { id: 'marakuja', img: 'enemy_marakuja', name: 'Marakuja', ai: 'shy', color: '#F2C230', choc: ['#4A2516', '#24100A'], desc: 'płochliwa', corner: [1, 27] }
 ];
 
 window.SCORES = { dot: 10, power: 50, ghosts: [200, 400, 800, 1600], extraLifeAt: 10000 };

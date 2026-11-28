@@ -1,12 +1,13 @@
 // Silnik gry: labirynt, ruch z buforem wejścia, AI trufli, punkty, efekty, rendering na canvasie.
 (function () {
-  const T = 56, COLS = 19, ROWS = 25, OX = 8, OY = 292;
+  const T = 62, COLS = 17, ROWS = 25, OX = 13, OY = 262;
   const W = 1080, H = 1920;
   const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
   const DIR_ORDER = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
-  const HOUSE = { door: { x: 9, y: 9 }, exit: { x: 9, y: 8 }, slots: [{ x: 9, y: 8 }, { x: 8, y: 10 }, { x: 9, y: 10 }, { x: 10, y: 10 }] };
-  const PLAYER_START = { x: 9, y: 16 };
-  const BONUS_POS = { x: 9, y: 12 };
+  const HOUSE = { door: { x: 8, y: 9 }, exit: { x: 8, y: 8 }, slots: [{ x: 8, y: 8 }, { x: 7, y: 10 }, { x: 8, y: 10 }, { x: 9, y: 10 }] };
+  const MID_X = 8;
+  const PLAYER_START = { x: 8, y: 16 };
+  const BONUS_POS = { x: 8, y: 12 };
   const TUNNEL_ROW = 10;
   const MODE_SCHEDULE = [7, 20, 7, 20, 5, 20, 5, Infinity];
 
@@ -53,16 +54,23 @@
   }
 
   // Pralina-punkt z kremową poświatą, żeby była czytelna na granacie
+  // Pralina-punkt w małej złotej papilotce – czytelna na granacie i "pralinowa"
   function dotSprite(kind) {
     const key = 'dotfx_' + kind;
     if (CACHE[key]) return CACHE[key];
-    const c = document.createElement('canvas'); c.width = c.height = 50;
-    const g = c.getContext('2d');
-    const rg = g.createRadialGradient(25, 25, 4, 25, 25, 25);
-    rg.addColorStop(0, 'rgba(255,240,205,0.55)'); rg.addColorStop(0.55, 'rgba(255,230,180,0.18)'); rg.addColorStop(1, 'rgba(255,230,180,0)');
-    g.fillStyle = rg; g.fillRect(0, 0, 50, 50);
-    const im = scaled('dot_' + kind, 34);
-    g.drawImage(im, 25 - im.width / 2, 25 - im.height / 2);
+    const S = 46, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'); const m = S / 2;
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.beginPath(); g.ellipse(m, m + 4, 16, 6, 0, 0, Math.PI * 2); g.fill();
+    const n = 14; g.beginPath();
+    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2, rr = i % 2 ? 15 : 17; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
+    g.closePath();
+    const pg = g.createRadialGradient(m - 5, m - 6, 3, m, m, 17);
+    pg.addColorStop(0, '#FFF3CF'); pg.addColorStop(0.55, '#E3C27A'); pg.addColorStop(1, '#9A7432');
+    g.fillStyle = pg; g.fill();
+    g.fillStyle = '#5A3A1C'; g.beginPath(); g.arc(m, m, 12.5, 0, Math.PI * 2); g.fill();
+    const im = scaled('dot_' + kind, 27);
+    g.drawImage(im, m - im.width / 2, m - im.height / 2 - 1);
     CACHE[key] = c;
     return c;
   }
@@ -149,7 +157,7 @@
       const g = c.getContext('2d');
       // granatowe tło z delikatnym wzorem jak na bombonierce
       const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, '#1A2B78'); grd.addColorStop(0.5, '#16256C'); grd.addColorStop(1, '#0E1A50');
+      grd.addColorStop(0, '#15246A'); grd.addColorStop(0.5, '#101C58'); grd.addColorStop(1, '#0A1442');
       g.fillStyle = grd; g.fillRect(0, 0, W, H);
       g.save();
       g.strokeStyle = 'rgba(227,194,122,0.05)'; g.lineWidth = 2;
@@ -177,43 +185,57 @@
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
       const wall = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && this.grid[y][x] === 1;
+      // Bryła ściany jako suma prostokątów; zaokrąglamy tylko wypukłe narożniki, więc łączenia są gładkie
       const shapes = (inset, rad) => {
         g.beginPath();
         for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
           if (!wall(x, y)) continue;
           const x0 = OX + x * T, y0 = OY + y * T;
-          const l = wall(x - 1, y) ? 0 : inset, r = wall(x + 1, y) ? 0 : inset;
-          const t = wall(x, y - 1) ? 0 : inset, b = wall(x, y + 1) ? 0 : inset;
-          g.roundRect(x0 + l, y0 + t, T - l - r, T - t - b, rad);
+          const L = wall(x - 1, y) ? 0 : inset, R = wall(x + 1, y) ? 0 : inset;
+          const U = wall(x, y - 1) ? 0 : inset, D = wall(x, y + 1) ? 0 : inset;
+          const r = (a, b) => (a && b ? rad : 0);
+          g.roundRect(x0 + L, y0 + U, T - L - R, T - U - D, [r(L, U), r(R, U), r(R, D), r(L, D)]);
+          // wklęsłe narożniki (L-ki) wypełniamy, żeby nie było szczelin
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([dx, dy]) => {
+            if (wall(x + dx, y) && wall(x, y + dy) && !wall(x + dx, y + dy)) {
+              const cx = dx < 0 ? x0 : x0 + T - inset, cy = dy < 0 ? y0 : y0 + T - inset;
+              g.rect(cx, cy, inset, inset);
+            }
+          });
         }
       };
-      // fill wall cells as union: draw each cell rect (clipped to tile) - złote "rurki" jak na mapie Pijalni
+      // złota obwódka z poświatą
       g.save();
-      g.shadowColor = accent; g.shadowBlur = 22;
-      g.fillStyle = accent;
-      shapes(13, 4); g.fill();
-      g.restore();
-      // druga warstwa – złoty gradient
+      g.shadowColor = accent; g.shadowBlur = 26;
       const lg = g.createLinearGradient(0, OY, W, OY + ROWS * T);
-      lg.addColorStop(0, accent); lg.addColorStop(0.5, '#FFF3CF'); lg.addColorStop(1, accent);
-      g.fillStyle = lg; shapes(13, 4); g.fill();
-      // środek ciemny – czekoladowo-granatowy
-      g.fillStyle = '#121C55';
-      shapes(19, 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.05)';
-      shapes(21, 2); g.fill();
+      lg.addColorStop(0, accent); lg.addColorStop(0.45, '#FFF3CF'); lg.addColorStop(0.55, accent); lg.addColorStop(1, accent2);
+      g.fillStyle = lg; shapes(6, 14); g.fill();
+      g.restore();
+      // wnętrze: granat jak wieczko bombonierki
+      const ig = g.createLinearGradient(0, OY, 0, OY + ROWS * T);
+      ig.addColorStop(0, '#2A3FA0'); ig.addColorStop(1, '#1A2A7E');
+      g.fillStyle = ig; shapes(11, 10); g.fill();
+      // delikatny wzór w karo + połysk
+      g.save(); shapes(11, 10); g.clip();
+      g.strokeStyle = 'rgba(227,194,122,0.13)'; g.lineWidth = 1.5;
+      for (let i = -H; i < W + H; i += 22) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H, H); g.stroke();
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i - H, H); g.stroke();
+      }
+      const sh = g.createLinearGradient(0, OY, 0, OY + ROWS * T);
+      sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh; g.fillRect(0, 0, W, H);
+      g.restore();
       // drzwi domku trufli
-      g.fillStyle = accent2;
       const d = HOUSE.door;
-      g.fillRect(OX + d.x * T + 4, OY + d.y * T + T / 2 - 4, T - 8, 8);
       g.fillStyle = accent;
-      g.fillRect(OX + d.x * T + 4, OY + d.y * T + T / 2 - 1.5, T - 8, 3);
+      g.beginPath(); g.roundRect(OX + d.x * T + 6, OY + d.y * T + T / 2 - 4, T - 12, 8, 4); g.fill();
       // napis PIJALNIA na murku pod domkiem
       g.save();
-      g.font = '700 22px "Halis GR", sans-serif';
+      g.font = '700 21px "Halis GR", sans-serif';
       g.fillStyle = accent; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.letterSpacing = '6px';
-      g.fillText('PIJALNIA', W / 2, OY + 11.5 * T);
+      g.letterSpacing = '7px';
+      g.fillText('PIJALNIA', W / 2 + 3, OY + 11.5 * T + 1);
       g.restore();
       return c;
     }
@@ -403,7 +425,7 @@
         }
         case 'patrol': {
           // patroluje kolejne "ulice" labiryntu, a co jakiś czas zagląda w okolice gracza
-          const way = [[3, 4], [15, 4], [15, 20], [3, 20], [9, 14]];
+          const way = [[2, 3], [14, 3], [14, 21], [2, 21], [8, 14]];
           const w = way[g.patrolIdx % way.length];
           if (Math.hypot(g.x - w[0], g.y - w[1]) < 2.5 || g.patrolT > 7) { g.patrolIdx++; g.patrolT = 0; }
           if (!this.scatter && Math.hypot(g.x - p.x, g.y - p.y) < 5) return { x: ptx, y: pty };
@@ -436,9 +458,9 @@
       }
       if (g.state === 'leaving' || g.state === 'entering') {
         const sp = (g.state === 'entering' ? 9 : 3.2) * dt;
-        const tgt = g.state === 'leaving' ? HOUSE.exit : HOUSE.slots[Math.max(1, g.idx)] ;
+        const tgt = HOUSE.exit;
         // najpierw do środka w poziomie, potem w pionie (przez drzwi)
-        const midX = 9;
+        const midX = MID_X;
         if (g.state === 'leaving') {
           if (Math.abs(g.x - midX) > 0.01) { g.x += Math.sign(midX - g.x) * Math.min(sp, Math.abs(midX - g.x)); g.dir = g.x < midX ? DIRS.right : DIRS.left; }
           else { g.x = midX; g.y -= Math.min(sp, g.y - tgt.y); g.dir = DIRS.up; if (g.y <= tgt.y + 1e-3) { g.y = tgt.y; g.state = 'active'; g.dir = Math.random() < 0.5 ? DIRS.left : DIRS.right; } }
@@ -450,7 +472,7 @@
       }
       if (g.state === 'eaten') {
         const left = this.advance(g, 13 * dt, (e) => this.ghostChoose(e, HOUSE.exit, false));
-        if (Math.abs(g.x - HOUSE.exit.x) < 0.05 && Math.abs(g.y - HOUSE.exit.y) < 0.05) { g.x = 9; g.y = 8; g.state = 'entering'; }
+        if (Math.abs(g.x - HOUSE.exit.x) < 0.05 && Math.abs(g.y - HOUSE.exit.y) < 0.05) { g.x = HOUSE.exit.x; g.y = HOUSE.exit.y; g.state = 'entering'; }
         return;
       }
       // active
@@ -458,7 +480,7 @@
       let sp = L.ghostSpeed;
       if (g.fright) sp = 3.4;
       else if (g.idx === 0 && this.dotsLeft < 25) sp += 0.5; // Wiśniak przyspiesza pod koniec
-      if (Math.round(g.y) === TUNNEL_ROW && (g.x < 4 || g.x > 14)) sp = Math.min(sp, 3.0);
+      if (Math.round(g.y) === TUNNEL_ROW && (g.x < 3 || g.x > 13)) sp = Math.min(sp, 3.0);
       const random = g.fright || (g.def.ai === 'patrol' && Math.random() < 0.25);
       this.advance(g, sp * dt, (e) => this.ghostChoose(e, this.ghostTarget(e), random));
     }
@@ -571,7 +593,7 @@
     }
 
     drawDots(g) {
-      const s = 30, t = this.t;
+      const t = this.t;
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         const d = this.dots[y][x];
         if (!d) continue;
@@ -589,7 +611,7 @@
           g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 44, 0, Math.PI * 2); g.fill();
           g.globalAlpha = 1;
           g.scale(k, k); g.rotate(Math.sin(t * 3 + y) * 0.08);
-          const im = scaled('powerup', 66);
+          const im = scaled('powerup', 80);
           g.drawImage(im, -im.width / 2, -im.height / 2 - 4);
           g.restore();
         }
@@ -612,66 +634,100 @@
       g.restore();
     }
 
-    drawEyes(g, r, dir, mood, look) {
-      // mood: 'hero' | 'angry' | 'scared'
-      const lx = (look || dir).x, ly = (look || dir).y;
-      const ex = r * 0.3, ey = -r * 0.18, er = r * 0.24;
+    drawEyes(g, r, dir, mood) {
+      const lx = dir.x, ly = dir.y;
+      const ex = r * 0.3, ey = r * 0.02;
       [-1, 1].forEach((s) => {
-        const x = s * ex + lx * r * 0.1, y = ey + ly * r * 0.08;
-        g.fillStyle = mood === 'scared' ? '#FFFFFF' : '#FFFDF6';
-        g.beginPath(); g.ellipse(x, y, er * 0.85, er, 0, 0, Math.PI * 2); g.fill();
-        g.lineWidth = 2; g.strokeStyle = 'rgba(40,20,10,0.6)'; g.stroke();
-        const pr = mood === 'scared' ? er * 0.3 : er * 0.5;
-        g.fillStyle = mood === 'scared' ? '#2B3A8C' : '#16256C';
-        g.beginPath(); g.arc(x + lx * er * 0.4, y + ly * er * 0.4, pr, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#FFF';
-        g.beginPath(); g.arc(x + lx * er * 0.4 - pr * 0.35, y + ly * er * 0.4 - pr * 0.4, pr * 0.35, 0, Math.PI * 2); g.fill();
-        if (mood === 'angry') {
-          g.strokeStyle = '#2A140A'; g.lineWidth = r * 0.1; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(x - s * er * 1.0, y - er * 1.35); g.lineTo(x + s * er * 0.7, y - er * 0.8); g.stroke();
+        const x = s * ex + lx * r * 0.08, y = ey + ly * r * 0.06;
+        if (mood === 'scared') {
+          g.fillStyle = '#4A2516';
+          g.beginPath(); g.arc(x, y, r * 0.09, 0, Math.PI * 2); g.fill();
+          return;
         }
+        // migdałowe, lekko groźne oczy
+        g.save(); g.translate(x, y); g.rotate(s * 0.22);
+        g.fillStyle = '#FFFCF4';
+        g.beginPath(); g.ellipse(0, 0, r * 0.2, r * 0.25, 0, 0, Math.PI * 2); g.fill();
+        g.restore();
+        g.fillStyle = '#0E1A50';
+        g.beginPath(); g.arc(x + lx * r * 0.08, y + ly * r * 0.09, r * 0.11, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.arc(x + lx * r * 0.08 - r * 0.04, y + ly * r * 0.09 - r * 0.05, r * 0.035, 0, Math.PI * 2); g.fill();
+        // brew
+        g.strokeStyle = '#1A0B05'; g.lineWidth = r * 0.085; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x - s * r * 0.17, y - r * 0.19); g.lineTo(x + s * r * 0.2, y - r * 0.37); g.stroke();
       });
       if (mood === 'scared') {
-        g.strokeStyle = '#2B3A8C'; g.lineWidth = r * 0.08; g.lineCap = 'round';
+        g.strokeStyle = '#4A2516'; g.lineWidth = r * 0.07; g.lineCap = 'round'; g.lineJoin = 'round';
         g.beginPath();
-        for (let i = 0; i <= 6; i++) { const xx = -r * 0.36 + i * r * 0.12, yy = r * 0.36 + (i % 2 ? -r * 0.06 : r * 0.04); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+        for (let i = 0; i <= 6; i++) { const xx = -r * 0.3 + i * r * 0.1, yy = r * 0.28 + (i % 2 ? -r * 0.05 : r * 0.03); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
         g.stroke();
       }
     }
 
+    // Roztapiająca się trufla: góra = zdjęcie całej trufli, dół spływa czekoladą
     drawGhost(g, gh) {
       let cx = px(gh.x), cy = py(gh.y);
       const r = 30;
-      if (gh.state === 'house') cy += Math.sin(gh.bob * 5) * 6;
+      if (gh.state === 'house') cy += Math.sin(gh.bob * 5) * 5;
       g.save();
-      g.translate(cx, cy);
+      g.translate(cx, cy - 9);
       if (gh.state === 'eaten' || gh.state === 'entering') {
+        g.globalAlpha = 0.95;
         this.drawEyes(g, r, gh.dir, 'angry');
         g.restore(); return;
       }
-      const wob = Math.sin(this.t * 10 + gh.idx) * 0.06;
-      // cień
-      g.fillStyle = 'rgba(5,10,40,0.45)';
-      g.beginPath(); g.ellipse(0, r * 0.95, r * 0.85, r * 0.25, 0, 0, Math.PI * 2); g.fill();
-      let variant = '';
+      const t = this.t * 7 + gh.idx * 1.7;
+      let variant = '', choc = gh.def.choc;
       if (gh.fright) {
         const flashing = this.frightT < 2 && Math.floor(this.frightT * 5) % 2 === 0;
         variant = flashing ? 'flash' : 'fright';
-        g.rotate(Math.sin(this.t * 22 + gh.idx) * 0.12);
+        choc = flashing ? ['#FFF8EC', '#E8D8C0'] : ['#EFE2CC', '#C9B497'];
       } else {
-        // kolorowa poświata = kolor polewy
-        g.globalAlpha = 0.55;
-        const rg = g.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 1.45);
+        // poświata w kolorze polewy
+        g.globalAlpha = 0.5;
+        const rg = g.createRadialGradient(0, 4, r * 0.5, 0, 4, r * 1.55);
         rg.addColorStop(0, gh.def.color); rg.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = rg; g.beginPath(); g.arc(0, 0, r * 1.45, 0, Math.PI * 2); g.fill();
+        g.fillStyle = rg; g.beginPath(); g.arc(0, 4, r * 1.55, 0, Math.PI * 2); g.fill();
         g.globalAlpha = 1;
-        g.rotate(wob);
       }
-      const sq = 1 + Math.sin(this.t * 12 + gh.idx * 2) * 0.03;
-      g.scale(1 / sq, sq);
+      // cień
+      g.fillStyle = 'rgba(5,10,40,0.45)';
+      g.beginPath(); g.ellipse(0, r * 1.55, r * 0.9, r * 0.18, 0, 0, Math.PI * 2); g.fill();
+      // spływająca "spódnica" z czekolady
+      const bottom = r * 1.42;
+      g.beginPath();
+      g.moveTo(-r, 0);
+      g.lineTo(-r, bottom * 0.78);
+      const lobes = 4;
+      for (let i = 0; i < lobes; i++) {
+        const x0 = -r + (i / lobes) * 2 * r, x1 = -r + ((i + 1) / lobes) * 2 * r;
+        const drop = bottom + Math.sin(t + i * 1.9) * 4 + (i % 2 ? 3 : -2);
+        g.quadraticCurveTo((x0 + x1) / 2, drop + 8, x1, bottom * 0.8 + Math.cos(t + i) * 2);
+      }
+      g.lineTo(r, 0); g.closePath();
+      const sg = g.createLinearGradient(-r, 0, r, 0);
+      sg.addColorStop(0, choc[1]); sg.addColorStop(0.35, choc[0]); sg.addColorStop(0.7, choc[0]); sg.addColorStop(1, choc[1]);
+      g.fillStyle = sg; g.fill();
+      // połysk na spódnicy
+      g.strokeStyle = 'rgba(255,240,220,0.18)'; g.lineWidth = 3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-r * 0.72, r * 0.6); g.quadraticCurveTo(-r * 0.78, r * 0.95, -r * 0.6, r * 1.2); g.stroke();
+      // kapiąca kropla
+      const dp = (this.t * 0.9 + gh.idx * 0.37) % 1;
+      if (!gh.fright) {
+        g.fillStyle = choc[0];
+        const dx = (gh.idx % 2 ? 0.35 : -0.3) * r;
+        g.beginPath(); g.ellipse(dx, bottom + 2 + dp * 14, 3.2, 4 + dp * 2, 0, 0, Math.PI * 2); g.globalAlpha = 1 - dp; g.fill(); g.globalAlpha = 1;
+      }
+      // zdjęcie całej trufli
+      const sq = 1 + Math.sin(t * 1.4) * 0.025;
+      g.save(); g.translate(0, -r * 0.1); g.scale(1 / sq, sq);
       const im = scaled(gh.def.img, r * 2, variant);
-      g.drawImage(im, -r, -r, r * 2, r * 2);
+      g.drawImage(im, -r * 0.96, -r * 0.96, r * 1.92, r * 1.92);
+      g.restore();
+      g.save(); g.translate(0, -r * 0.06);
       this.drawEyes(g, r, gh.dir, gh.fright ? 'scared' : 'angry');
+      g.restore();
       g.restore();
     }
 
@@ -679,81 +735,88 @@
       const p = this.player, hero = this.hero;
       if (!hero) return;
       const cx = px(p.x), cy = py(p.y);
-      const r = 31 * (this.frightT > 0 ? 1.08 : 1);
+      const pw = this.frightT > 0;
+      const r = 33 * (pw ? 1.08 : 1);
       g.save(); g.translate(cx, cy);
 
       if (this.state === 'dying') {
-        // pralina się roztapia
+        // pralina roztapia się w kałużę czekolady
         const k = Math.min(p.dead / 1.4, 1);
-        g.fillStyle = hero.fillingDark;
-        g.globalAlpha = 0.9;
-        g.beginPath(); g.ellipse(0, r * 0.7, r * (0.9 + k * 0.9), r * (0.25 + k * 0.1), 0, 0, Math.PI * 2); g.fill();
-        g.globalAlpha = 1 - k * 0.6;
-        g.translate(0, r * 0.7 * k);
-        g.scale(1 + k * 0.7, Math.max(0.08, 1 - k));
+        g.fillStyle = '#3B1E10'; g.globalAlpha = 0.9;
+        g.beginPath(); g.ellipse(0, r * 0.75, r * (0.8 + k), r * (0.22 + k * 0.12), 0, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 1 - k * 0.5;
+        g.translate(0, r * 0.75 * k);
+        g.scale(1 + k * 0.6, Math.max(0.06, 1 - k));
         const im = scaled(hero.img, r * 2);
         g.drawImage(im, -r, -r, r * 2, r * 2);
         g.restore(); return;
       }
 
       // cień
-      g.fillStyle = 'rgba(5,10,40,0.45)';
-      g.beginPath(); g.ellipse(0, r * 0.98, r * 0.9, r * 0.25, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(5,10,40,0.5)';
+      g.beginPath(); g.ellipse(0, r * 1.02, r * 0.95, r * 0.24, 0, 0, Math.PI * 2); g.fill();
 
-      // power mode: złota aureola i iskierki
-      if (this.frightT > 0) {
-        g.save(); g.rotate(this.t * 2);
-        for (let i = 0; i < 8; i++) {
-          g.rotate(Math.PI / 4);
-          g.fillStyle = 'rgba(255,231,160,' + (0.5 + 0.4 * Math.sin(this.t * 10 + i)) + ')';
-          g.beginPath(); g.moveTo(r * 1.35, 0); g.lineTo(r * 1.5, -4); g.lineTo(r * 1.7, 0); g.lineTo(r * 1.5, 4); g.fill();
+      // power-up: poświata w kolorze nadzienia + iskry
+      if (pw) {
+        g.save();
+        g.globalAlpha = 0.55 + Math.sin(this.t * 10) * 0.15;
+        const rg = g.createRadialGradient(0, 0, r, 0, 0, r * 1.9);
+        rg.addColorStop(0, hero.glow); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(0, 0, r * 1.9, 0, Math.PI * 2); g.fill();
+        g.restore();
+        g.save(); g.rotate(this.t * 2.4);
+        for (let i = 0; i < 6; i++) {
+          g.rotate(Math.PI / 3);
+          g.fillStyle = 'rgba(255,240,200,' + (0.6 + 0.4 * Math.sin(this.t * 12 + i)) + ')';
+          g.beginPath(); g.moveTo(r * 1.4, 0); g.lineTo(r * 1.55, -3.5); g.lineTo(r * 1.75, 0); g.lineTo(r * 1.55, 3.5); g.fill();
         }
         g.restore();
       }
 
-      // papilotka (złota, karbowana) – to odróżnia gracza od trufli
+      // złota papilotka – karbowana, obraca się powoli
       g.save();
-      g.rotate(this.t * 0.6);
-      const n = 22;
+      g.rotate(this.t * 0.5);
+      const n = 24;
       g.beginPath();
       for (let i = 0; i <= n * 2; i++) {
         const a = (i / (n * 2)) * Math.PI * 2;
-        const rr = r * (i % 2 ? 1.12 : 1.24);
+        const rr = r * (i % 2 ? 1.1 : 1.22);
         i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
       }
       g.closePath();
-      const pg = g.createRadialGradient(0, 0, r * 0.9, 0, 0, r * 1.25);
-      pg.addColorStop(0, '#8C6A2E'); pg.addColorStop(0.5, '#E3C27A'); pg.addColorStop(1, '#FFF0C2');
+      const pg = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.4, 0, 0, r * 1.25);
+      pg.addColorStop(0, '#FFF3CF'); pg.addColorStop(0.6, '#E3C27A'); pg.addColorStop(1, '#8C6A2E');
       g.fillStyle = pg; g.fill();
       g.restore();
 
-      // ciało z "ugryzieniem" w kierunku ruchu
       const dir = p.face || p.dir;
       const ang = Math.atan2(dir.y, dir.x);
-      const open = 0.08 + p.mouth * 0.62; // pół-kąt w radianach
-      const stretch = p.moving ? 1 + Math.sin(p.mouthDist * Math.PI * 2.3) * 0.025 : 1;
+      const open = 0.06 + p.mouth * 0.7;
+      // przekrój praliny widoczny w "ugryzieniu" – prawdziwe zdjęcie nadzienia
       g.save();
-      g.scale(dir.x ? stretch : 1 / stretch, dir.y ? stretch : 1 / stretch);
-      // wnętrze (nadzienie) widoczne w ugryzieniu
-      g.save();
-      g.rotate(ang);
-      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.98, -open - 0.05, open + 0.05); g.closePath();
-      const fg = g.createRadialGradient(0, 0, 2, 0, 0, r);
-      fg.addColorStop(0, hero.fillingDark); fg.addColorStop(0.7, hero.filling); fg.addColorStop(1, '#3B1E10');
-      g.fillStyle = fg; g.fill();
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.99, ang - open, ang + open); g.closePath();
+      g.clip();
+      g.save(); g.rotate(ang);
+      const fim = scaled(hero.fill, r * 2);
+      g.drawImage(fim, -r, -r, r * 2, r * 2);
       g.restore();
-      // zdjęcie praliny przycięte do koła bez klina ust; krawędź ugryzienia lekko ząbkowana
+      // cień wewnątrz ugryzienia
+      const ig = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      ig.addColorStop(0, 'rgba(40,15,5,0.45)'); ig.addColorStop(0.5, 'rgba(40,15,5,0)');
+      g.fillStyle = ig; g.fillRect(-r, -r, r * 2, r * 2);
+      g.restore();
+      // cała pralina bez klina, z ząbkami po ugryzieniu
       g.save();
       g.beginPath();
-      g.moveTo(Math.cos(ang) * r * 0.12, Math.sin(ang) * r * 0.12);
-      const steps = 7;
+      g.moveTo(Math.cos(ang) * r * 0.08, Math.sin(ang) * r * 0.08);
+      const steps = 8;
       for (let i = 0; i <= steps; i++) {
-        const t2 = i / steps, rr = r * (0.12 + t2 * 0.9), wig = (i % 2 ? 0.07 : 0);
+        const rr = r * (0.08 + (i / steps) * 0.92), wig = (i % 2 ? 0.06 : 0) * Math.min(1, p.mouth * 3);
         g.lineTo(Math.cos(ang + open + wig) * rr, Math.sin(ang + open + wig) * rr);
       }
       g.arc(0, 0, r, ang + open, ang - open + Math.PI * 2);
       for (let i = steps; i >= 0; i--) {
-        const t2 = i / steps, rr = r * (0.12 + t2 * 0.9), wig = (i % 2 ? 0.07 : 0);
+        const rr = r * (0.08 + (i / steps) * 0.92), wig = (i % 2 ? 0.06 : 0) * Math.min(1, p.mouth * 3);
         g.lineTo(Math.cos(ang - open - wig) * rr, Math.sin(ang - open - wig) * rr);
       }
       g.closePath();
@@ -763,16 +826,17 @@
       g.restore();
       g.restore();
 
-      // oczy – patrzą w stronę ruchu; przy ruchu w górę schodzą niżej
-      g.save();
-      if (dir.y < 0) g.translate(0, r * 0.45);
-      else if (dir.x) g.translate(-dir.x * r * 0.12, -r * 0.08);
-      this.drawEyes(g, r * 0.9, dir, 'hero');
-      // rumieńce
-      g.fillStyle = 'rgba(240,120,120,0.35)';
-      g.beginPath(); g.ellipse(-r * 0.42, r * 0.12, r * 0.12, r * 0.07, 0, 0, Math.PI * 2); g.ellipse(r * 0.42, r * 0.12, r * 0.12, r * 0.07, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-      g.restore();
+      // podpowiedź: kierunek zapamiętany z gestu, zanim pralina dojdzie do zakrętu
+      const q = this.inputDir;
+      if (q && !same(q, p.dir) && this.state === 'play') {
+        const a = 0.55 + 0.45 * Math.sin(this.t * 14);
+        const dx = cx + q.x * r * 1.75, dy = cy + q.y * r * 1.75;
+        g.save(); g.translate(dx, dy); g.rotate(Math.atan2(q.y, q.x));
+        g.globalAlpha = a; g.strokeStyle = '#FFF0C2'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.shadowColor = '#E3C27A'; g.shadowBlur = 10;
+        g.beginPath(); g.moveTo(-6, -11); g.lineTo(6, 0); g.lineTo(-6, 11); g.stroke();
+        g.restore();
+      }
     }
   }
 
