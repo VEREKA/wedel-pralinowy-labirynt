@@ -27,7 +27,16 @@ Gra zapamiętuje kierunek wciśnięty tuż przed zakrętem, więc pralina płynn
 - **Bonus:** słoik Czekoladowego Kremu (500–2000), a w Trójmieście pieczęć 170 lat (5000).
 - **Przeciwnicy (4 roztapiające się trufle):** Wiśniak goni wprost, Malinka zachodzi od przodu, Porzeczka patroluje, Marakuja jest płochliwa.
 - **5 poziomów-miast:** Warszawa (klasyczne trufle), Kraków (owocowe), Poznań (orzechowe), Wrocław (kremowe), Trójmiasto (edycja limitowana). Z każdym poziomem trufle są szybsze, a power-up działa krócej.
-- 3 życia, dodatkowe życie za 10 000 pkt.
+- 3 życia, dodatkowe życia za 10 000 i 30 000 pkt.
+- Start rundy: odliczanie 3-2-1. Złapanie trufli: krótkie zatrzymanie, mnożnik ×2/×4/×8, trufla rozpływa się w kałużę. Ostatnie 2 s piramidy: narastający sygnał ostrzegawczy.
+
+## Silnik i wydajność
+- Logika działa ze stałym krokiem 240 Hz, więc tempo jest identyczne na ekranach 60/120/144 Hz i przy spadkach płynności. Kolizje i zbieranie są sprawdzane w każdym kroku, więc nic nie „przeskakuje”.
+- Ścinanie zakrętów: skręt jest możliwy 0,35 pola przed środkiem skrzyżowania i po nim. Gest jest pamiętany do najbliższego możliwego skrętu (do 1,6 s / 6 pól).
+- Hitbox gracz–trufla: okrąg 0,5 pola.
+- Plansza jest złożona z warstw: tło ze ścianami, praliny i poświata ścian to osobne płótna, a pulsowanie, winietę, błysk i potrząsanie robi CSS. W każdej klatce rysowane są tylko postacie i efekty, bez tworzenia nowych obiektów (pule cząsteczek, gradienty zapisane raz).
+- Grafiki w WebP (ok. 0,3 MB), przeskalowane raz przy starcie.
+- Parametry rozgrywki: `Game.TUNE` w `js/game.js`, prędkości poziomów w `js/data.js`.
 
 ## Ranking
 - Top 10 zapisywane lokalnie na urządzeniu (`localStorage`).
@@ -48,7 +57,7 @@ js/data.js     – praliny, miasta, bohaterowie, przeciwnicy, punktacja
 js/audio.js    – dźwięki z Web Audio API (bez plików mp3)
 js/game.js     – silnik: ruch, AI, kolizje, efekty, rendering
 js/ui.js       – ekrany, HUD, sterowanie, ranking, kiosk
-assets/img     – sprite'y wycięte z katalogu pralinowego 2026 i strony menu
+assets/img     – sprite'y (WebP) wycięte z katalogu pralinowego 2026 i strony menu
 assets/fonts   – Halis GR, October Storm
 tools/         – skrypty do przygotowania grafik i walidacji labiryntów
 ```

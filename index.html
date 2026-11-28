@@ -9,10 +9,17 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" width="1080" height="1920"></canvas>
+  <div id="board">
+    <canvas id="bgLayer" width="1080" height="1920"></canvas>
+    <canvas id="glowLayer" width="1080" height="1920"></canvas>
+    <canvas id="dotLayer" width="1080" height="1920"></canvas>
+    <canvas id="game" width="1080" height="1920"></canvas>
+    <div id="vignette"></div>
+    <div id="dim"></div>
+  </div>
 
   <header id="hud">
-    <img class="hud-logo" src="assets/img/logo_wedel_white.png" alt="E.Wedel">
+    <img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel">
     <div class="hud-score">
       <span class="lbl">Wynik</span>
       <span id="score">0</span>

@@ -32,7 +32,20 @@ html, body {
   overflow: hidden;
   background: var(--navy);
 }
-#game { position: absolute; inset: 0; width: 1080px; height: 1920px; display: block; }
+/* plansza składana z warstw przez kartę graficzną; w każdej klatce rysujemy tylko #game */
+#board { position: absolute; inset: 0; will-change: transform; }
+#board canvas { position: absolute; inset: 0; width: 1080px; height: 1920px; display: block; }
+#glowLayer { opacity: 0; mix-blend-mode: screen; }
+#board.fright #glowLayer { animation: wallPulse .9s ease-in-out infinite; }
+@keyframes wallPulse { 0%,100% { opacity: .05 } 50% { opacity: .32 } }
+#vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(ellipse 70% 52% at 50% 56%, rgba(255,215,130,0) 62%, rgba(255,205,110,.12) 84%, rgba(255,190,90,.34) 100%); }
+#board.fright #vignette { opacity: 1; animation: vigPulse .9s ease-in-out infinite; }
+@keyframes vigPulse { 0%,100% { opacity: .7 } 50% { opacity: 1 } }
+#board.flash #bgLayer { animation: wallFlash .33s steps(2) infinite; }
+@keyframes wallFlash { 0% { filter: none } 50% { filter: brightness(1.9) saturate(.3) } }
+#dim { position: absolute; left: 0; right: 0; top: 252px; height: 1570px; pointer-events: none; background: #05081e; opacity: 0; transition: opacity .9s; }
+#board.dying #dim { opacity: .4; }
 
 button { font-family: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 

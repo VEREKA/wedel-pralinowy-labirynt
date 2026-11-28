@@ -48,17 +48,17 @@
     onLives: (n) => renderLives(n),
     onLevelDone: (next) => { game.loadLevel(next); updateLevelHud(); showIntro(next); },
     onGameOver: (win) => setTimeout(() => showEnd(win), 700)
-  });
+  }, { board: $('board'), bg: $('bgLayer'), glow: $('glowLayer'), dots: $('dotLayer') });
 
   function renderLives(n) {
     const hero = HEROES[game.heroIdx];
-    $('lives').innerHTML = Array.from({ length: Math.max(0, n) }, () => '<img src="assets/img/' + hero.img + '.png" alt="">').join('');
+    $('lives').innerHTML = Array.from({ length: Math.max(0, n) }, () => '<img src="assets/img/' + hero.img + '.webp" alt="">').join('');
   }
   function updateLevelHud() {
     const L = LEVELS[game.levelIdx];
     stage.style.setProperty('--accent', L.accent);
     $('levelLabel').innerHTML = '<span class="city">' + L.city + '</span><span class="lvl">Poziom ' + (game.levelIdx + 1) + ' / ' + LEVELS.length + '</span>';
-    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img src="assets/img/dot_' + d + '.png" alt="">').join('');
+    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img src="assets/img/dot_' + d + '.webp" alt="">').join('');
   }
   function resetHud() {
     $('score').textContent = '0';
@@ -86,7 +86,7 @@
       '<div class="it"><canvas class="pv" data-pv="ghost" data-i="' + ENEMIES.indexOf(e) + '" width="150" height="150"></canvas><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
     show(
       '<div class="screen">' +
-      '<img class="seal" id="seal" src="assets/img/seal_170.png" alt="170 lat E.Wedel">' +
+      '<img class="seal" id="seal" src="assets/img/seal_170.webp" alt="170 lat E.Wedel">' +
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
       '<div class="rule"></div>' +
@@ -95,10 +95,10 @@
       '<div class="tap">Dotknij praliny, aby zagrać</div>' +
       '<div class="rule"></div>' +
       '<div class="legend">' +
-      '<div class="it"><img src="assets/img/dot_wisnia.png" alt=""><b>10</b><span>pralina</span></div>' +
-      '<div class="it"><img src="assets/img/powerup.png" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
+      '<div class="it"><img src="assets/img/dot_wisnia.webp" alt=""><b>10</b><span>pralina</span></div>' +
+      '<div class="it"><img src="assets/img/powerup.webp" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
       '<div class="it"><canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas><b>200–1600</b><span>zastygła trufla</span></div>' +
-      '<div class="it"><img src="assets/img/bonus_krem.png" alt=""><b>500+</b><span>bonus na środku</span></div>' +
+      '<div class="it"><img src="assets/img/bonus_krem.webp" alt=""><b>500+</b><span>bonus na środku</span></div>' +
       '</div>' +
       '<div class="h2" style="margin-top:34px">Uważaj na łakome trufle</div>' +
       '<div class="legend" style="margin-top:16px">' + enemies + '</div>' +
@@ -134,7 +134,7 @@
   function showIntro(i) {
     const L = LEVELS[i];
     game.state = 'idle';
-    const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img src="assets/img/dot_' + d + '.png" alt=""><span>' + PRALINES[d] + '</span></div>').join('');
+    const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img src="assets/img/dot_' + d + '.webp" alt=""><span>' + PRALINES[d] + '</span></div>').join('');
     show(
       '<div class="screen glass" style="--accent:' + L.accent + '">' +
       '<div class="city-icon" style="color:' + L.accent + '"><svg viewBox="0 0 200 200">' + CITY_ICONS[L.icon] + '</svg></div>' +
@@ -145,9 +145,10 @@
       '<div class="group">' + prs + '</div>' +
       '<div class="tap" style="margin-top:70px">Dotknij, aby zacząć</div>' +
       '</div>', 'intro');
-    const go = () => { if (screen !== 'intro') return; hide(); game.state = 'ready'; game.readyT = 2.2; Sfx.fanfare(); };
+    const go = () => { if (screen !== 'intro') return; hide(); game.startReady(); };
+    Sfx.fanfare();
     overlay.querySelector('.screen').addEventListener('click', go);
-    screenTimer = setTimeout(go, 4200);
+    screenTimer = setTimeout(go, 3000);
   }
 
   function showEnd(win) {
@@ -221,7 +222,7 @@
 
   function showBoard(hl, fromStart) {
     show('<div class="screen">' +
-      '<img class="seal" src="assets/img/seal_170.png" alt="" style="width:200px;margin-top:70px">' +
+      '<img class="seal" src="assets/img/seal_170.webp" alt="" style="width:200px;margin-top:70px">' +
       '<div class="title-script" style="font-size:120px">Ranking</div>' +
       '<div class="h2">Najlepsi łasuchowie</div>' +
       boardHtml(hl) +
@@ -325,17 +326,19 @@
 
   // ---------- pętla gry ----------
   let last = 0;
+  const OPAQUE = { start: 1, board: 1, end: 1, name: 1 };
   function frame(ts) {
     const dt = last ? (ts - last) / 1000 : 0;
     last = ts;
     game.update(dt);
-    game.render();
+    // gdy planszę zasłania nieprzezroczysty ekran, nie rysujemy jej (oszczędność GPU)
+    if (!OPAQUE[screen]) game.render();
     if (screen === 'start') drawPreviews();
     requestAnimationFrame(frame);
   }
 
   // ---------- start: wczytaj grafiki i fonty ----------
-  const imgs = ['filling_karmel', 'filling_malina', 'filling_pistacja', 'powerup', 'bonus_krem', 'seal_170', 'seal_gold', 'logo_wedel_white']
+  const imgs = ['filling_karmel', 'filling_malina', 'filling_pistacja', 'powerup', 'bonus_krem', 'seal_170', 'logo_wedel_white']
     .concat(HEROES.map((h) => h.img), ENEMIES.map((e) => e.img), Object.keys(PRALINES).map((k) => 'dot_' + k));
   const fonts = document.fonts ? Promise.all([
     document.fonts.load('700 40px "Halis GR"'), document.fonts.load('400 40px "Halis GR"'),

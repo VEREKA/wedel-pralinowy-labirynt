@@ -13,11 +13,20 @@ window.Sfx = (function () {
     master.gain.value = muted ? 0 : 0.55;
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp); comp.connect(ctx.destination);
+    // rozgrzewka: cichy bufor, żeby pierwszy prawdziwy dźwięk nie przycinał
+    const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+    src.buffer = b; src.connect(ctx.destination); src.start(0);
   }
 
+  // limit równoczesnych głosów – przy szybkim zbieraniu nie tworzymy setek węzłów audio
+  let voices = 0;
+  const MAX_VOICES = 14;
+
   function tone(freq, dur, opts) {
-    if (!ctx || muted) return;
+    if (!ctx || muted || ctx.state !== 'running') return;
     opts = opts || {};
+    if (voices >= MAX_VOICES && !opts.important) return;
+    voices++;
     const t0 = ctx.currentTime + (opts.delay || 0);
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -34,12 +43,13 @@ window.Sfx = (function () {
     g.gain.exponentialRampToValueAtTime(v, t0 + Math.min(0.015, dur / 4));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g); g.connect(master);
+    o.onended = () => { voices--; o.disconnect(); g.disconnect(); };
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
 
   // nuty: C5=523.25
   const N = (n) => 440 * Math.pow(2, (n - 69) / 12);
-  let chompFlip = false;
+  let chompFlip = false, lastChomp = 0;
 
   const api = {
     init,
@@ -51,6 +61,9 @@ window.Sfx = (function () {
       return muted;
     },
     chomp() {
+      const now = ctx ? ctx.currentTime : 0;
+      if (now - lastChomp < 0.07) return; // nie częściej niż ~14/s
+      lastChomp = now;
       chompFlip = !chompFlip;
       tone(chompFlip ? 620 : 470, 0.06, { type: 'triangle', vol: 0.16, to: chompFlip ? 520 : 400 });
     },
@@ -58,11 +71,15 @@ window.Sfx = (function () {
       [60, 64, 67, 72, 76].forEach((n, i) => tone(N(n), 0.12, { delay: i * 0.055, type: 'square', vol: 0.09 }));
       tone(N(84), 0.35, { delay: 0.28, type: 'triangle', vol: 0.15 });
     },
-    frightTick() { tone(180, 0.09, { type: 'sine', vol: 0.06, to: 140 }); },
-    eatGhost() {
-      tone(220, 0.32, { type: 'square', vol: 0.1, to: 1400 });
-      tone(880, 0.18, { delay: 0.2, type: 'triangle', vol: 0.14, to: 1760 });
+    // ostatnie 2 s piramidy: coraz wyższe "pik"
+    frightWarn(k) { tone(520 + k * 560, 0.08, { type: 'square', vol: 0.07, important: true }); },
+    eatGhost(combo) {
+      const m = Math.pow(1.19, (combo || 1) - 1);
+      tone(220 * m, 0.32, { type: 'square', vol: 0.1, to: 1400 * m, important: true });
+      tone(880 * m, 0.18, { delay: 0.2, type: 'triangle', vol: 0.14, to: 1760 * m, important: true });
     },
+    count(n) { tone(n === 1 ? 660 : 440, 0.14, { type: 'triangle', vol: 0.2, important: true }); tone(n === 1 ? 1320 : 880, 0.08, { type: 'sine', vol: 0.08 }); },
+    go() { tone(N(76), 0.12, { type: 'square', vol: 0.09, important: true }); tone(N(84), 0.3, { delay: 0.1, type: 'triangle', vol: 0.18, important: true }); },
     bonus() {
       [79, 84, 88, 91].forEach((n, i) => tone(N(n), 0.16, { delay: i * 0.07, type: 'triangle', vol: 0.16 }));
     },
@@ -70,7 +87,7 @@ window.Sfx = (function () {
       [72, 76, 79, 84, 79, 84].forEach((n, i) => tone(N(n), 0.14, { delay: i * 0.09, type: 'sine', vol: 0.2 }));
     },
     death() {
-      tone(700, 1.1, { type: 'triangle', vol: 0.2, to: 90, vib: 9, vibDepth: 30 });
+      tone(700, 1.1, { type: 'triangle', vol: 0.2, to: 90, vib: 9, vibDepth: 30, important: true });
       tone(350, 1.1, { delay: 0.05, type: 'sine', vol: 0.12, to: 60 });
       tone(N(48), 0.3, { delay: 1.15, type: 'square', vol: 0.08 });
     },
