@@ -124,22 +124,43 @@
     return c;
   }
 
-  // Pralina-punkt w małej złotej papilotce
-  function dotSprite(kind) {
-    const key = 'dotfx_' + kind;
+  // Duża pralina-punkt: całe zdjęcie praliny w złotej papilotce (jak przegródka w bombonierce)
+  function pralineSprite(kind) {
+    const key = 'pral_' + kind;
     if (CACHE[key]) return CACHE[key];
-    const S = 46, c = mk(S, S), g = c.getContext('2d'), m = S / 2;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.beginPath(); g.ellipse(m, m + 4, 16, 6, 0, 0, TAU); g.fill();
-    const n = 14; g.beginPath();
-    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU, rr = i % 2 ? 15 : 17; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
+    const S = 56, c = mk(S, S), g = c.getContext('2d'), m = S / 2;
+    g.fillStyle = 'rgba(0,0,0,0.38)';
+    g.beginPath(); g.ellipse(m, m + 6, 21, 7, 0, 0, TAU); g.fill();
+    const n = 16; g.beginPath();
+    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU, rr = i % 2 ? 22 : 24.5; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
     g.closePath();
-    const pg = g.createRadialGradient(m - 5, m - 6, 3, m, m, 17);
+    const pg = g.createRadialGradient(m - 7, m - 8, 3, m, m, 25);
     pg.addColorStop(0, '#FFF3CF'); pg.addColorStop(0.55, '#E3C27A'); pg.addColorStop(1, '#9A7432');
     g.fillStyle = pg; g.fill();
-    g.fillStyle = '#5A3A1C'; g.beginPath(); g.arc(m, m, 12.5, 0, TAU); g.fill();
-    const im = scaled('dot_' + kind, 27);
-    g.drawImage(im, m - im.width / 2, m - im.height / 2 - 1);
+    g.fillStyle = '#3A2112'; g.beginPath(); g.arc(m, m, 19.5, 0, TAU); g.fill();
+    const im = scaled('whole_' + kind, 38);
+    g.drawImage(im, m - 19, m - 19, 38, 38);
+    // połysk
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.beginPath(); g.ellipse(m - 7, m - 9, 7, 4, -0.6, 0, TAU); g.fill();
+    CACHE[key] = c;
+    return c;
+  }
+
+  // Drobny punkt: złote ziarenko kakao
+  function pelletSprite(rot) {
+    const key = 'pel' + rot;
+    if (CACHE[key]) return CACHE[key];
+    const c = mk(24, 24), g = c.getContext('2d');
+    g.translate(12, 12); g.rotate(rot);
+    g.shadowColor = 'rgba(255,215,130,0.7)'; g.shadowBlur = 6;
+    const lg = g.createLinearGradient(-6, -4, 6, 4);
+    lg.addColorStop(0, '#FFF0C2'); lg.addColorStop(0.5, '#E3C27A'); lg.addColorStop(1, '#A47A2E');
+    g.fillStyle = lg;
+    g.beginPath(); g.ellipse(0, 0, 6.5, 4.6, 0, 0, TAU); g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(110,70,20,0.75)'; g.lineWidth = 1.3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-4.5, 0.4); g.quadraticCurveTo(0, -1.4, 4.5, 0.4); g.stroke();
     CACHE[key] = c;
     return c;
   }
@@ -224,6 +245,14 @@
           if (d === 2) this.powers.push({ x, y });
         }
       }
+      // duże praliny na skrzyżowaniach (co drugie), reszta to ziarenka kakao
+      let k = 0;
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (this.dots[y][x] !== 1 || (x === PLAYER_START.x && y === PLAYER_START.y)) continue;
+        let n = 0;
+        for (const d of DIR_ORDER) if (this.walkable(x + d.x, y + d.y)) n++;
+        if (n >= 3 && !(x > 0 && this.dots[y][x - 1] === 3) && !(y > 0 && this.dots[y - 1][x] === 3)) { this.dots[y][x] = 3; this.dotKind[y][x] = this.level.dots[k++ % this.level.dots.length]; }
+      }
       this.bonusSpawns = [60, 150];
       this.bonus = null;
       this.buildBackground();
@@ -282,8 +311,9 @@
       const g = c.getContext('2d');
       g.clearRect(0, 0, W, H);
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-        if (this.dots[y][x] !== 1) continue;
-        const im = dotSprite(this.dotKind[y][x]);
+        const d = this.dots[y][x];
+        if (d !== 1 && d !== 3) continue;
+        const im = d === 3 ? pralineSprite(this.dotKind[y][x]) : pelletSprite(((x * 3 + y * 5) % 4) * 0.8);
         g.drawImage(im, Math.round(px(x) - im.width / 2), Math.round(py(y) - im.height / 2));
       }
       this.dotLayer = c;
@@ -513,10 +543,16 @@
 
     eat(tx, ty, d) {
       this.dots[ty][tx] = 0; this.dotsLeft--; this.dotsEaten++;
-      if (d === 1) {
-        (this.layers ? this.layers.dots : this.dotLayer).getContext('2d').clearRect(px(tx) - 24, py(ty) - 24, 48, 48);
-        this.addScore(SCORES.dot); Sfx.chomp();
-        this.crumbs(px(tx), py(ty), 5, this.level.accent);
+      if (d === 1 || d === 3) {
+        (this.layers ? this.layers.dots : this.dotLayer).getContext('2d').clearRect(px(tx) - 29, py(ty) - 29, 58, 58);
+        if (d === 3) {
+          this.addScore(SCORES.praline); Sfx.praline();
+          this.crumbs(px(tx), py(ty), 9, this.level.accent);
+          this.burst(px(tx), py(ty), 6, '#FFF0C2');
+        } else {
+          this.addScore(SCORES.dot); Sfx.chomp();
+          this.crumbs(px(tx), py(ty), 3, this.level.accent);
+        }
       } else {
         this.powers = this.powers.filter((q) => q.x !== tx || q.y !== ty);
         this.addScore(SCORES.power); Sfx.power();
@@ -901,19 +937,10 @@
       const r = pw ? 35.5 : 33;
       g.save(); g.translate(cx, cy);
 
-      if (this.state === 'dying') {
-        const k = Math.min(p.dead / 1.4, 1);
-        g.fillStyle = '#3B1E10'; g.globalAlpha = 0.9;
-        g.beginPath(); g.ellipse(0, r * 0.75, r * (0.8 + k), r * (0.22 + k * 0.12), 0, 0, TAU); g.fill();
-        g.globalAlpha = 1 - k * 0.5;
-        g.translate(0, r * 0.75 * k);
-        g.scale(1 + k * 0.6, Math.max(0.06, 1 - k));
-        g.drawImage(scaled(hero.img, r * 2), -r, -r, r * 2, r * 2);
-        g.restore(); return;
-      }
+      if (this.state === 'dying') { this.drawHeroDeath(g, hero, r, Math.min(p.dead / 1.4, 1)); g.restore(); return; }
 
       g.fillStyle = 'rgba(5,10,40,0.5)';
-      g.beginPath(); g.ellipse(0, r * 1.02, r * 0.95, r * 0.24, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(0, r * 1.05, r * 0.98, r * 0.24, 0, 0, TAU); g.fill();
 
       if (pw) {
         const gl = glowSprite(hero.glow, r * 1.9, r);
@@ -925,30 +952,31 @@
         for (let i = 0; i < 6; i++) {
           g.rotate(Math.PI / 3);
           g.globalAlpha = 0.6 + 0.4 * Math.sin(this.t * 12 + i);
-          g.beginPath(); g.moveTo(r * 1.4, 0); g.lineTo(r * 1.55, -3.5); g.lineTo(r * 1.75, 0); g.lineTo(r * 1.55, 3.5); g.fill();
+          g.beginPath(); g.moveTo(r * 1.45, 0); g.lineTo(r * 1.6, -3.5); g.lineTo(r * 1.8, 0); g.lineTo(r * 1.6, 3.5); g.fill();
         }
         g.restore();
         g.globalAlpha = 1;
       }
 
-      const pap = papilotkaSprite(r);
-      g.save(); g.rotate(this.t * 0.5); g.drawImage(pap, -pap.width / 2, -pap.height / 2); g.restore();
-
       const dir = p.face || p.dir;
-      const ang = Math.atan2(dir.y, dir.x);
-      const open = 0.06 + p.mouth * 0.7;
-      // przekrój praliny w "ugryzieniu" – prawdziwe zdjęcie nadzienia
-      g.save();
-      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.99, ang - open, ang + open); g.closePath();
-      g.clip();
-      g.save(); g.rotate(ang); g.drawImage(scaled(hero.fill, r * 2), -r, -r, r * 2, r * 2); g.restore();
-      g.fillStyle = biteShade(r); g.fillRect(-r, -r, r * 2, r * 2);
+      this.drawHeroBody(g, hero, r, dir, p.mouth, p.moving);
       g.restore();
-      // pralina bez klina, z ząbkami po ugryzieniu
-      g.save();
+
+      const q = this.inputDir;
+      if (q && !same(q, p.dir) && this.state === 'play') {
+        const ch = chevronSprite();
+        g.save(); g.translate(cx + q.x * r * 1.8, cy + q.y * r * 1.8); g.rotate(Math.atan2(q.y, q.x));
+        g.globalAlpha = 0.55 + 0.45 * Math.sin(this.t * 14);
+        g.drawImage(ch, -24, -24);
+        g.restore();
+      }
+    }
+
+    // Klin "ust" w kierunku ruchu, z lekko ząbkowanymi brzegami
+    wedgePath(g, r, ang, open, bite) {
       g.beginPath();
       g.moveTo(Math.cos(ang) * r * 0.08, Math.sin(ang) * r * 0.08);
-      const steps = 8, bite = Math.min(1, p.mouth * 3);
+      const steps = 8;
       for (let i = 0; i <= steps; i++) {
         const rr = r * (0.08 + (i / steps) * 0.92), wig = (i % 2 ? 0.06 : 0) * bite;
         g.lineTo(Math.cos(ang + open + wig) * rr, Math.sin(ang + open + wig) * rr);
@@ -959,20 +987,143 @@
         g.lineTo(Math.cos(ang - open - wig) * rr, Math.sin(ang - open - wig) * rr);
       }
       g.closePath();
-      g.clip();
+    }
+
+    drawHeroBody(g, hero, r, dir, mouth, moving) {
+      const ang = Math.atan2(dir.y, dir.x);
+      const open = 0.06 + mouth * 0.7;
+      if (hero.type === 'box') {
+        // BOMBONIERKA: wieczko = pieczęć 170 lat, w otwartym klinie widać praliny w papilotkach
+        g.save(); g.rotate(this.t * 0.25);
+        const pap = papilotkaSprite(r * 0.98);
+        g.globalAlpha = 0.9; g.drawImage(pap, -pap.width / 2, -pap.height / 2); g.globalAlpha = 1;
+        g.restore();
+        // ścianka pudełka
+        g.fillStyle = '#0E1A50';
+        g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.fill();
+        // wnętrze
+        g.save();
+        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.96, ang - open, ang + open); g.closePath(); g.clip();
+        const ins = scaled('box_inside', r * 2);
+        g.save(); g.rotate(ang + Math.PI / 2); g.drawImage(ins, -r, -r, r * 2, r * 2); g.restore();
+        g.fillStyle = biteShade(r); g.fillRect(-r, -r, r * 2, r * 2);
+        g.restore();
+        // wieczko (pieczęć) – logo zawsze prosto, czytelne
+        g.save();
+        this.wedgePath(g, r * 1.02, ang, open, 0); g.clip();
+        const lid = scaled('seal_170', r * 2.12);
+        g.drawImage(lid, -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+        g.restore();
+        // grubość wieczka – złota krawędź na cięciu
+        if (open > 0.12) {
+          g.strokeStyle = '#F6DC97'; g.lineWidth = 2.5; g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(0, 0); g.lineTo(Math.cos(ang + open) * r, Math.sin(ang + open) * r);
+          g.moveTo(0, 0); g.lineTo(Math.cos(ang - open) * r, Math.sin(ang - open) * r);
+          g.stroke();
+        }
+        return;
+      }
+      if (hero.type === 'cup') {
+        // FILIŻANKA z Pijalni, widziana z góry: spodek, porcelana, ucho z tyłu, czekolada z wirem
+        const back = ang + Math.PI;
+        // spodek
+        g.fillStyle = '#F6F1E8';
+        g.beginPath(); g.arc(0, 0, r * 1.2, 0, TAU); g.fill();
+        g.strokeStyle = '#E3C27A'; g.lineWidth = 2.5;
+        g.beginPath(); g.arc(0, 0, r * 1.12, 0, TAU); g.stroke();
+        g.strokeStyle = '#16256C'; g.lineWidth = 3;
+        g.beginPath(); g.arc(0, 0, r * 1.04, 0, TAU); g.stroke();
+        // ucho
+        g.save(); g.rotate(back);
+        g.fillStyle = '#FFFFFF'; g.strokeStyle = '#C9A24E'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(r * 0.72, -r * 0.2, r * 0.58, r * 0.4, r * 0.2); g.fill(); g.stroke();
+        g.fillStyle = '#F6F1E8';
+        g.beginPath(); g.roundRect(r * 0.86, -r * 0.08, r * 0.3, r * 0.16, r * 0.08); g.fill();
+        g.restore();
+        // filiżanka
+        g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.arc(0, 0, r * 0.9, 0, TAU); g.fill();
+        g.strokeStyle = '#E3C27A'; g.lineWidth = 3;
+        g.beginPath(); g.arc(0, 0, r * 0.88, 0, TAU); g.stroke();
+        // czekolada
+        const cg = biteShade(r); // ciemna środkowa poświata
+        g.fillStyle = '#4A2414';
+        g.beginPath(); g.arc(0, 0, r * 0.74, 0, TAU); g.fill();
+        g.save();
+        g.beginPath(); g.arc(0, 0, r * 0.74, 0, TAU); g.clip();
+        g.fillStyle = '#6B3A1E';
+        g.beginPath(); g.arc(-r * 0.1, -r * 0.12, r * 0.6, 0, TAU); g.fill();
+        // wir kremowy – obraca się podczas jazdy
+        g.rotate(this.t * (moving ? 3 : 0.6));
+        g.strokeStyle = 'rgba(243,226,196,0.85)'; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath();
+        for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 3.2, rr = r * 0.06 + i / 40 * r * 0.5; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        g.stroke();
+        g.restore();
+        // "siorbnięcie" – fala czekolady od strony ruchu
+        g.save(); g.rotate(ang);
+        g.globalAlpha = 0.35 + mouth * 0.55;
+        g.strokeStyle = '#F3E2C4'; g.lineWidth = 3 + mouth * 3; g.lineCap = 'round';
+        g.beginPath(); g.arc(0, 0, r * (0.5 + mouth * 0.18), -0.7, 0.7); g.stroke();
+        g.globalAlpha = 1;
+        g.restore();
+        // połysk porcelany
+        g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.arc(0, 0, r * 0.81, -2.6, -1.9); g.stroke();
+        // para
+        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3;
+        for (let i = 0; i < 2; i++) {
+          const ph = (this.t * 0.8 + i * 0.5) % 1, sx = (i ? 8 : -8);
+          g.globalAlpha = 0.5 * (1 - ph);
+          g.beginPath(); g.moveTo(sx, -r * 0.3 - ph * 26); g.bezierCurveTo(sx + 8, -r * 0.5 - ph * 26, sx - 8, -r * 0.7 - ph * 26, sx, -r * 0.9 - ph * 26); g.stroke();
+        }
+        g.globalAlpha = 1;
+        return;
+      }
+      // TRUFLA w złotej papilotce, w ugryzieniu prawdziwe nadzienie
+      const pap = papilotkaSprite(r);
+      g.save(); g.rotate(this.t * 0.5); g.drawImage(pap, -pap.width / 2, -pap.height / 2); g.restore();
+      g.save();
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.99, ang - open, ang + open); g.closePath(); g.clip();
+      g.save(); g.rotate(ang); g.drawImage(scaled(hero.fill, r * 2), -r, -r, r * 2, r * 2); g.restore();
+      g.fillStyle = biteShade(r); g.fillRect(-r, -r, r * 2, r * 2);
+      g.restore();
+      g.save();
+      this.wedgePath(g, r, ang, open, Math.min(1, mouth * 3)); g.clip();
       g.drawImage(scaled(hero.img, r * 2), -r, -r, r * 2, r * 2);
       g.restore();
-      g.restore();
+    }
 
-      // zapamiętany skręt – złota strzałka obok praliny
-      const q = this.inputDir;
-      if (q && !same(q, p.dir) && this.state === 'play') {
-        const ch = chevronSprite();
-        g.save(); g.translate(cx + q.x * r * 1.75, cy + q.y * r * 1.75); g.rotate(Math.atan2(q.y, q.x));
-        g.globalAlpha = 0.55 + 0.45 * Math.sin(this.t * 14);
-        g.drawImage(ch, -24, -24);
-        g.restore();
+    drawHeroDeath(g, hero, r, k) {
+      if (hero.type === 'box') {
+        // wieczko odskakuje i kręci się, praliny się rozsypują
+        g.fillStyle = '#0E1A50'; g.globalAlpha = 1 - k;
+        g.beginPath(); g.arc(0, 0, r * (1 - k * 0.5), 0, TAU); g.fill();
+        g.globalAlpha = 1 - k * 0.8;
+        g.save(); g.translate(0, -k * 40); g.rotate(k * 9); g.scale(1, Math.cos(k * 8));
+        g.drawImage(scaled('seal_170', r * 2.12), -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+        g.restore(); g.globalAlpha = 1;
+        if (k < 0.05 && !this._deathFx) { this._deathFx = true; this.burst(px(this.player.x), py(this.player.y), 24, '#E3C27A'); this.crumbs(px(this.player.x), py(this.player.y), 14, '#6B3A1E'); }
+        if (k > 0.9) this._deathFx = false;
+        return;
       }
+      // filiżanka i trufla: rozlewa się / roztapia w kałużę czekolady
+      g.fillStyle = '#3B1E10'; g.globalAlpha = 0.9;
+      g.beginPath(); g.ellipse(0, r * 0.75, r * (0.8 + k), r * (0.22 + k * 0.12), 0, 0, TAU); g.fill();
+      g.globalAlpha = 1 - k * 0.5;
+      g.translate(0, r * 0.75 * k);
+      g.scale(1 + k * 0.6, Math.max(0.06, 1 - k));
+      this.drawHeroBody(g, hero, r, DIRS.right, 0.2, false);
+      g.globalAlpha = 1;
+    }
+
+    // ikonka bohatera (życia w HUD)
+    drawHeroIcon(g, size) {
+      const r = size * 0.36;
+      g.save(); g.translate(size / 2, size / 2);
+      this.drawHeroBody(g, this.hero, r, DIRS.right, 0.45, false);
+      g.restore();
     }
   }
 

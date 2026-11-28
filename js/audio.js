@@ -71,6 +71,10 @@ window.Sfx = (function () {
       [60, 64, 67, 72, 76].forEach((n, i) => tone(N(n), 0.12, { delay: i * 0.055, type: 'square', vol: 0.09 }));
       tone(N(84), 0.35, { delay: 0.28, type: 'triangle', vol: 0.15 });
     },
+    praline() {
+      tone(N(84), 0.07, { type: 'triangle', vol: 0.16 });
+      tone(N(91), 0.12, { delay: 0.05, type: 'sine', vol: 0.14 });
+    },
     // ostatnie 2 s piramidy: coraz wyższe "pik"
     frightWarn(k) { tone(520 + k * 560, 0.08, { type: 'square', vol: 0.07, important: true }); },
     eatGhost(combo) {

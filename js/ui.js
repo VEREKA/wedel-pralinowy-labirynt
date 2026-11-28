@@ -51,14 +51,19 @@
   }, { board: $('board'), bg: $('bgLayer'), glow: $('glowLayer'), dots: $('dotLayer') });
 
   function renderLives(n) {
-    const hero = HEROES[game.heroIdx];
-    $('lives').innerHTML = Array.from({ length: Math.max(0, n) }, () => '<img src="assets/img/' + hero.img + '.webp" alt="">').join('');
+    // ikonki żyć rysowane tym samym kodem co bohater w grze
+    const box = $('lives'); box.innerHTML = '';
+    for (let i = 0; i < Math.max(0, n); i++) {
+      const c = document.createElement('canvas'); c.width = c.height = 116; c.className = 'life';
+      game.drawHeroIcon(c.getContext('2d'), 116);
+      box.appendChild(c);
+    }
   }
   function updateLevelHud() {
     const L = LEVELS[game.levelIdx];
     stage.style.setProperty('--accent', L.accent);
     $('levelLabel').innerHTML = '<span class="city">' + L.city + '</span><span class="lvl">Poziom ' + (game.levelIdx + 1) + ' / ' + LEVELS.length + '</span>';
-    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img src="assets/img/dot_' + d + '.webp" alt="">').join('');
+    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img class="wp" src="assets/img/whole_' + d + '.webp" alt="">').join('');
   }
   function resetHud() {
     $('score').textContent = '0';
@@ -90,12 +95,13 @@
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
       '<div class="rule"></div>' +
-      '<div class="h2">Wybierz swoją pralinę</div>' +
+      '<div class="h2">Wybierz bohatera</div>' +
       '<div class="heroes">' + heroes + '</div>' +
-      '<div class="tap">Dotknij praliny, aby zagrać</div>' +
+      '<div class="tap">Dotknij bohatera, aby zagrać</div>' +
       '<div class="rule"></div>' +
-      '<div class="legend">' +
-      '<div class="it"><img src="assets/img/dot_wisnia.webp" alt=""><b>10</b><span>pralina</span></div>' +
+      '<div class="legend" style="grid-template-columns:repeat(5,1fr)">' +
+      '<div class="it"><svg class="bean" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6.4" fill="#E3C27A"/><path d="M5.6 12.6Q12 10 18.4 12.6" stroke="#7A5220" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><b>10</b><span>ziarenko kakao</span></div>' +
+      '<div class="it"><img class="wp" src="assets/img/whole_box_hazelnut.webp" alt=""><b>30</b><span>pralina</span></div>' +
       '<div class="it"><img src="assets/img/powerup.webp" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
       '<div class="it"><canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas><b>200–1600</b><span>zastygła trufla</span></div>' +
       '<div class="it"><img src="assets/img/bonus_krem.webp" alt=""><b>500+</b><span>bonus na środku</span></div>' +
@@ -134,7 +140,7 @@
   function showIntro(i) {
     const L = LEVELS[i];
     game.state = 'idle';
-    const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img src="assets/img/dot_' + d + '.webp" alt=""><span>' + PRALINES[d] + '</span></div>').join('');
+    const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img class="wp" src="assets/img/whole_' + d + '.webp" alt=""></div>').join('');
     show(
       '<div class="screen glass" style="--accent:' + L.accent + '">' +
       '<div class="city-icon" style="color:' + L.accent + '"><svg viewBox="0 0 200 200">' + CITY_ICONS[L.icon] + '</svg></div>' +
@@ -338,8 +344,9 @@
   }
 
   // ---------- start: wczytaj grafiki i fonty ----------
-  const imgs = ['filling_karmel', 'filling_malina', 'filling_pistacja', 'powerup', 'bonus_krem', 'seal_170', 'logo_wedel_white']
-    .concat(HEROES.map((h) => h.img), ENEMIES.map((e) => e.img), Object.keys(PRALINES).map((k) => 'dot_' + k));
+  const wholes = [...new Set([].concat(...LEVELS.map((l) => l.dots)))].map((k) => 'whole_' + k);
+  const imgs = ['filling_karmel', 'hero_karmel', 'box_inside', 'powerup', 'bonus_krem', 'seal_170', 'logo_wedel_white']
+    .concat(ENEMIES.map((e) => e.img), wholes);
   const fonts = document.fonts ? Promise.all([
     document.fonts.load('700 40px "Halis GR"'), document.fonts.load('400 40px "Halis GR"'),
     document.fonts.load('500 40px "Halis GR"'), document.fonts.load('80px "October Storm"')

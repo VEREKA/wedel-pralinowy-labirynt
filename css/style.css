@@ -190,3 +190,11 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .confirm .box .btn { min-width: 300px; }
 
 .hidden { display: none !important; }
+
+/* całe praliny w złotej oprawie (HUD, intro, legenda) */
+img.wp { border-radius: 50%; box-shadow: 0 0 0 4px #E3C27A, 0 0 0 7px #8C6A2E, 0 8px 14px rgba(0,0,0,.45); }
+.level-dots img.wp { width: 46px; height: 46px; margin-left: 10px; box-shadow: 0 0 0 3px #E3C27A, 0 4px 8px rgba(0,0,0,.4); }
+.lives canvas.life { width: 64px; height: 64px; }
+.legend svg.bean { width: 92px; height: 92px; filter: drop-shadow(0 0 10px rgba(255,215,130,.6)); }
+.legend img.wp { width: 84px; height: 84px; margin: 4px; }
+.group .pr img.wp { width: 170px; height: 170px; }

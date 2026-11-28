@@ -21,8 +21,8 @@ Szybki podgląd bez kiosku: otwórz `index.html` w Chrome.
 Gra zapamiętuje kierunek wciśnięty tuż przed zakrętem, więc pralina płynnie wchodzi w korytarze.
 
 ## Rozgrywka
-- **Gracz:** do wyboru 3 trufle w złotej papilotce (Karmelka, Wstążka, Paskuś); przy gryzieniu widać prawdziwe nadzienie (zdjęcia przekrojów z katalogu).
-- **Punkty:** praliny z menu Pijalni w małych złotych papilotkach (10 pkt). W każdym mieście jest inna grupa smakowa.
+- **Bohaterowie do wyboru:** Bombonierka (wieczko = pieczęć 170 lat; po otwarciu widać praliny ze zdjęcia bombonierki), Filiżanka z Pijalni (z góry, z wirem czekolady), Karmelka (trufla z prawdziwym nadzieniem w ugryzieniu).
+- **Punkty:** złote ziarenka kakao (10 pkt) i duże, całe praliny z katalogu w złotych papilotkach na skrzyżowaniach (30 pkt). W każdym mieście inny zestaw pralin.
 - **Power-up:** piramida pralin (50 pkt). Trufle zastygają i można je złapać (200 / 400 / 800 / 1600).
 - **Bonus:** słoik Czekoladowego Kremu (500–2000), a w Trójmieście pieczęć 170 lat (5000).
 - **Przeciwnicy (4 roztapiające się trufle):** Wiśniak goni wprost, Malinka zachodzi od przodu, Porzeczka patroluje, Marakuja jest płochliwa.

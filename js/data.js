@@ -35,30 +35,30 @@ window.CITY_ICONS = {
 window.LEVELS = [
   { city: 'Warszawa', icon: 'warszawa', group: 'Klasyczne trufle', motif: 'Pałac Kultury i Nauki',
     accent: '#E3C27A', accent2: '#8C6A2E',
-    dots: ['wisnia', 'ekstra_gorzka', 'likier', 'orzech_laskowy'],
+    dots: ['pyr_caramel', 'pyr_dark', 'box_dark', 'box_hazelnut'],
     playerSpeed: 5.1, ghostSpeed: 4.1, fright: 7, release: [0, 1.5, 5, 9], bonus: { img: 'bonus_krem', pts: 500 } },
-  { city: 'Kraków', icon: 'krakow', group: 'Trufle owocowe', motif: 'Kościół Mariacki',
+  { city: 'Kraków', icon: 'krakow', group: 'Praliny owocowe', motif: 'Kościół Mariacki',
     accent: '#EE9AB8', accent2: '#8E2F53',
-    dots: ['malina', 'marakuja', 'porzeczka_karmel', 'malina_wanilia'],
+    dots: ['box_raspberry', 'box_pink', 'pyr_yelred', 'pyr_orange'],
     playerSpeed: 5.25, ghostSpeed: 4.5, fright: 6, release: [0, 1.2, 4, 7], bonus: { img: 'bonus_krem', pts: 700 } },
   { city: 'Poznań', icon: 'poznan', group: 'Praliny orzechowe', motif: 'Ratusz z koziołkami',
     accent: '#BFD27A', accent2: '#56702A',
-    dots: ['pistacja', 'orzech_wloski', 'nugat', 'marcepan_pistacja'],
+    dots: ['box_nuts', 'box_chopped', 'box_hazelnut', 'pyr_stripes'],
     playerSpeed: 5.4, ghostSpeed: 5.1, fright: 5, release: [0, 1, 3, 6], bonus: { img: 'bonus_krem', pts: 1000 } },
-  { city: 'Wrocław', icon: 'wroclaw', group: 'Praliny kremowe', motif: 'Krasnale',
+  { city: 'Wrocław', icon: 'wroclaw', group: 'Trufle z polewą', motif: 'Krasnale',
     accent: '#F6E9CC', accent2: '#9C8460',
-    dots: ['kokos', 'pieczone_jablko', 'francuska_karmelowa', 'mocna_kawa'],
+    dots: ['pyr_purple', 'box_purple', 'box_purple2', 'pyr_stripes'],
     playerSpeed: 5.6, ghostSpeed: 5.4, fright: 4, release: [0, 0.8, 2.5, 5], bonus: { img: 'bonus_krem', pts: 2000 } },
   { city: 'Trójmiasto', icon: 'trojmiasto', group: 'Edycja limitowana', motif: 'Rybki z Bałtyku',
     accent: '#F08A72', accent2: '#9A2E24',
-    dots: ['dubajska', 'usta', 'rozana', 'chili', 'mleczna_migdaly'],
+    dots: ['pyr_orange', 'box_pink', 'box_raspberry', 'pyr_caramel', 'box_nuts'],
     playerSpeed: 5.75, ghostSpeed: 5.75, fright: 4, release: [0, 0.6, 2, 4], bonus: { img: 'seal_170', pts: 5000 } }
 ];
 
 window.HEROES = [
-  { id: 'karmel', img: 'hero_karmel', fill: 'filling_karmel', name: 'Karmelka', desc: 'nadzienie karmelowe', glow: '#F0A24A' },
-  { id: 'wstazka', img: 'hero_wstazka', fill: 'filling_malina', name: 'Wstążka', desc: 'nadzienie malinowe', glow: '#F48FB1' },
-  { id: 'paski', img: 'hero_paski', fill: 'filling_pistacja', name: 'Paskuś', desc: 'nadzienie pistacjowe', glow: '#B9D27A' }
+  { id: 'bombonierka', type: 'box', name: 'Bombonierka', desc: 'zgarnia praliny wieczkiem', glow: '#E3C27A', icon: 'seal_170' },
+  { id: 'filizanka', type: 'cup', name: 'Filiżanka', desc: 'czekolada z Pijalni', glow: '#F0A24A' },
+  { id: 'karmel', type: 'truffle', img: 'hero_karmel', fill: 'filling_karmel', name: 'Karmelka', desc: 'trufla z karmelem', glow: '#F0A24A' }
 ];
 
 // Przeciwnicy: 4 całe trufle, każda z innym charakterem AI
@@ -69,4 +69,4 @@ window.ENEMIES = [
   { id: 'marakuja', img: 'enemy_marakuja', name: 'Marakuja', ai: 'shy', color: '#F2C230', choc: ['#4A2516', '#24100A'], desc: 'płochliwa', corner: [1, 27] }
 ];
 
-window.SCORES = { dot: 10, power: 50, ghosts: [200, 400, 800, 1600], extraLifeAt: [10000, 30000] };
+window.SCORES = { dot: 10, praline: 30, power: 50, ghosts: [200, 400, 800, 1600], extraLifeAt: [10000, 30000] };
