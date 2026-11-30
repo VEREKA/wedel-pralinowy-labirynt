@@ -48,13 +48,8 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 
 /* ---------- HUD ---------- */
 #hud { position: absolute; left: 0; top: 0; width: 1080px; height: 445px; pointer-events: none; }
-#hud .band { position: absolute; left: 0; top: 0; width: 1080px; height: 110px; background: var(--navy); }
-#hud .panel { position: absolute; left: 0; top: 46px; width: 1080px; height: 400px; background: #FFFFFF; border-radius: 64px 64px 0 0; }
-.tab { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 540px; height: 232px; background: var(--navy);
-  border-radius: 0 0 110px 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 18px; z-index: 1; }
-.tab::before, .tab::after { content: ""; position: absolute; top: 46px; width: 64px; height: 64px; }
-.tab::before { left: -64px; background: radial-gradient(circle at 0 100%, transparent 63px, var(--navy) 64px); }
-.tab::after { right: -64px; background: radial-gradient(circle at 100% 100%, transparent 63px, var(--navy) 64px); }
+.hdr { position: absolute; left: 0; top: 0; display: block; }
+.tab { position: absolute; left: 270px; top: 0; width: 540px; height: 232px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 14px; z-index: 1; }
 .hud-logo { height: 118px; }
 .tab .pc { font-size: 30px; letter-spacing: .06em; color: #FFFFFF; margin-top: 6px; }
 .hud-score, .hud-best { position: absolute; top: 186px; display: flex; flex-direction: column; z-index: 1; }
@@ -93,8 +88,6 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 .screen.glass { background: rgba(255,255,255,.94); }
 .screen > * { position: relative; }
 .brand { position: relative; width: 1080px; height: 262px; flex: none; }
-.brand .band { position: absolute; left: 0; top: 0; width: 1080px; height: 110px; background: var(--navy); }
-.brand .panel { position: absolute; left: 0; top: 46px; width: 1080px; height: 216px; background: #FFFFFF; border-radius: 64px 64px 0 0; }
 .brand .tab { position: absolute; }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 @keyframes floaty { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
@@ -179,3 +172,37 @@ img.wp { border-radius: 50%; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--gold
 .hidden { display: none !important; }
 
 .legend canvas.fl { width: 92px; height: 92px; }
+
+/* ---------- ekran startowy: trzy różne sekcje w jednym stylu ---------- */
+.screen.start .title-script { font-size: 112px; margin-top: 4px; }
+.screen.start .title-caps { font-size: 88px; }
+.screen.start .subtitle { font-size: 29px; margin-top: 10px; }
+.sec { position: relative; width: 1000px; border-radius: 44px; margin-top: 52px; padding: 54px 26px 28px; }
+.sec-head { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); white-space: nowrap; padding: 12px 40px; border-radius: 40px;
+  font-size: 28px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+/* 1: jak podłoga labiryntu – beż w podwójnej granatowej ramce */
+.sec-heroes { background: var(--beige); box-shadow: 0 0 0 6px #FFFFFF, 0 0 0 12px var(--navy); }
+.sec-heroes .sec-head { background: var(--gold); color: var(--navy); box-shadow: 0 0 0 6px #FFFFFF; }
+.sec-heroes .heroes { margin-top: 0; justify-content: center; }
+.hero-card { background: #FFFFFF; border: 0; box-shadow: 0 0 0 4px var(--navy), 0 10px 0 4px #2C68A6, 0 18px 24px rgba(22,37,108,.18); padding-bottom: 20px; }
+.hero-card .play { margin-top: 10px; padding: 8px 30px; border-radius: 30px; background: var(--navy); color: #FFFFFF; font-size: 24px; font-weight: 700; letter-spacing: .12em; }
+/* 2: jak błękitne bloczki – jasny błękit z granatowym obrysem i spodem */
+.sec-points { background: #EEF5FC; box-shadow: 0 0 0 4px var(--navy-2), 0 10px 0 4px #2C68A6; }
+.sec-points .sec-head { background: var(--blue); color: #FFFFFF; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--navy-2); }
+.pts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.pt { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pt-ic { width: 120px; height: 120px; border-radius: 50%; background: #FFFFFF; display: grid; place-items: center; box-shadow: 0 0 0 3px rgba(27,47,110,.15); }
+.pt-ic canvas.fl, .pt-ic img { width: 84px; height: 84px; object-fit: contain; }
+.pt-ic canvas.pv { width: 104px; height: 104px; }
+.pt-v { padding: 4px 18px; border-radius: 20px; background: var(--gold); color: var(--navy); font-size: 30px; font-weight: 700; }
+.pt-d { font-size: 20px; color: var(--muted); line-height: 1.2; }
+/* 3: kontrastowa – granat jak pasek z logo */
+.sec-foes { background: var(--navy); }
+.sec-foes .sec-head { background: #FFFFFF; color: var(--navy); box-shadow: 0 0 0 5px var(--navy); }
+.foes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.foe { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.foe-pic { width: 132px; height: 132px; border-radius: 50%; background: var(--beige); display: grid; place-items: center; box-shadow: 0 0 0 4px #FFFFFF; }
+.foe-pic canvas.pv { width: 124px; height: 124px; }
+.foe b { color: #FFFFFF; font-size: 30px; margin-top: 8px; }
+.foe span { color: var(--blue-light); font-size: 21px; }
+.btn.gold { background: var(--gold); color: var(--navy); box-shadow: 0 9px 0 #B8913F, 0 16px 26px rgba(22,37,108,.2); min-width: 420px; height: 112px; font-size: 36px; margin-top: 46px; }

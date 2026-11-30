@@ -72,7 +72,8 @@
   }
 
   // nagłówek marki (granatowy pasek z zakładką i logo) – na każdym ekranie
-  const BRAND = (id) => '<div class="brand"><div class="band"></div><div class="panel"></div><div class="tab"' + (id ? ' id="' + id + '"' : '') + '>' +
+  const HDR = '<svg class="hdr" viewBox="0 0 1080 262" width="1080" height="262" aria-hidden="true"><rect width="1080" height="262" fill="#16256C"/><path d="M0 262 L0 110 A64 64 0 0 1 64 46 L230 46 A40 40 0 0 1 270 86 L270 132 A100 100 0 0 0 370 232 L710 232 A100 100 0 0 0 810 132 L810 86 A40 40 0 0 1 850 46 L1016 46 A64 64 0 0 1 1080 110 L1080 262 Z" fill="#FFFFFF"/></svg>';
+  const BRAND = (id) => '<div class="brand">' + HDR + '<div class="tab"' + (id ? ' id="' + id + '"' : '') + '>' +
     '<img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel"><span class="pc">PIJALNIE CZEKOLADY</span></div></div>';
   const flat = (kind, arg, size) => '<canvas class="fl" data-fl="' + kind + '" data-arg="' + (arg || '') + '" width="' + size + '" height="' + size + '"></canvas>';
   function paintFlat(root) {
@@ -102,28 +103,24 @@
     resetHud();
     const heroes = HEROES.map((h, i) =>
       '<button class="hero-card" data-hero="' + i + '"><canvas class="pv" data-pv="hero" data-i="' + i + '" width="240" height="240"></canvas>' +
-      '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div></button>').join('');
-    const enemies = ENEMIES.map((e) =>
-      '<div class="it"><canvas class="pv" data-pv="ghost" data-i="' + ENEMIES.indexOf(e) + '" width="150" height="150"></canvas><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
+      '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div><span class="play">GRAJ ▸</span></button>').join('');
+    const enemies = ENEMIES.map((e, i) =>
+      '<div class="foe"><div class="foe-pic"><canvas class="pv" data-pv="ghost" data-i="' + i + '" width="150" height="150"></canvas></div><b>' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
+    const pts = [
+      [flat('pellet', '', 84), '10', 'ziarenko kakao'],
+      [flat('praline', 'box_hazelnut', 84), '30', 'pralina'],
+      [flat('bonbon', '', 84), '50', 'bonbon – trufle zastygają'],
+      ['<canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas>', '200–1600', 'złapana trufla'],
+      ['<img src="assets/img/bonus_krem.webp" alt="">', '500+', 'bonus w centrum']
+    ].map(([ic, v, d]) => '<div class="pt"><div class="pt-ic">' + ic + '</div><span class="pt-v">' + v + '</span><span class="pt-d">' + d + '</span></div>').join('');
     show(
-      '<div class="screen">' + BRAND('seal') +
+      '<div class="screen start">' + BRAND('seal') +
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
-      '<div class="rule"></div>' +
-      '<div class="h2">Wybierz bohatera</div>' +
-      '<div class="heroes">' + heroes + '</div>' +
-      '<div class="tap">Dotknij bohatera, aby zagrać</div>' +
-      '<div class="rule"></div>' +
-      '<div class="legend" style="grid-template-columns:repeat(5,1fr)">' +
-      '<div class="it">' + flat('pellet', '', 92) + '<b>10</b><span>ziarenko kakao</span></div>' +
-      '<div class="it">' + flat('praline', 'box_hazelnut', 92) + '<b>30</b><span>pralina</span></div>' +
-      '<div class="it">' + flat('bonbon', '', 92) + '<b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
-      '<div class="it"><canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas><b>200–1600</b><span>zastygła trufla</span></div>' +
-      '<div class="it"><img src="assets/img/bonus_krem.webp" alt=""><b>500+</b><span>bonus na środku</span></div>' +
-      '</div>' +
-      '<div class="h2" style="margin-top:34px">Uważaj na łakome trufle</div>' +
-      '<div class="legend" style="margin-top:16px">' + enemies + '</div>' +
-      '<button class="btn ghost" id="toBoard">Ranking</button>' +
+      '<section class="sec sec-heroes"><div class="sec-head">1 · Wybierz bohatera</div><div class="heroes">' + heroes + '</div></section>' +
+      '<section class="sec sec-points"><div class="sec-head">2 · Zbieraj</div><div class="pts">' + pts + '</div></section>' +
+      '<section class="sec sec-foes"><div class="sec-head">3 · Uważaj na łakome trufle</div><div class="foes">' + enemies + '</div></section>' +
+      '<button class="btn gold" id="toBoard">🏆 Ranking</button>' +
       '</div>', 'start');
     overlay.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', () => { Sfx.init(); Sfx.click(); startGame(+b.dataset.hero); }));
     $('toBoard').addEventListener('click', () => { Sfx.init(); Sfx.click(); showBoard(-1, true); });

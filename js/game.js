@@ -355,17 +355,17 @@
     buildBackground() {
       const cls = this.classify();
       const isK = (x, y, k) => y >= 0 && y < ROWS && x >= 0 && x < COLS && cls[y][x] === k;
-      const notOut = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && cls[y][x] !== 'out';
+      const inTunnel = (x, y) => y === TUNNEL_ROW && (x < 3 || x > COLS - 4);
+      const notOut = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && cls[y][x] !== 'out' && !inTunnel(x, y);
       // maska podłogi (wszystko poza "zewnętrzem"), z zaokrąglonymi wypukłymi narożnikami
       const floor = mk(W, H), fg = floor.getContext('2d');
       fg.fillStyle = '#fff'; fg.beginPath();
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         if (!notOut(x, y)) continue;
         const x0 = OX + x * T, y0 = OY + y * T, R = 26;
-        const L = !notOut(x - 1, y), Rr = !notOut(x + 1, y), U = !notOut(x, y - 1), D = !notOut(x, y + 1);
-        const tunnel = y === TUNNEL_ROW && (x === 0 || x === COLS - 1);
-        fg.roundRect(x0 - (tunnel && x === 0 ? OX + 4 : 0), y0, T + (tunnel && x === COLS - 1 ? OX + 4 : 0), T,
-          tunnel ? 0 : [L && U ? R : 0, Rr && U ? R : 0, Rr && D ? R : 0, L && D ? R : 0]);
+        const open = (xx, yy) => notOut(xx, yy) || inTunnel(xx, yy);
+        const L = !open(x - 1, y), Rr = !open(x + 1, y), U = !open(x, y - 1), D = !open(x, y + 1);
+        fg.roundRect(x0, y0, T, T, [L && U ? R : 0, Rr && U ? R : 0, Rr && D ? R : 0, L && D ? R : 0]);
       }
       fg.fill();
       // maska bloczków ścian
@@ -388,28 +388,50 @@
       // bloczki nie mogą wychodzić poza podłogę
       wg.globalCompositeOperation = 'destination-in'; wg.drawImage(floor, 0, 0); wg.globalCompositeOperation = 'source-over';
 
+      // korytarze tunelu do krawędzi ekranu (jak na makiecie)
+      const ty0 = OY + TUNNEL_ROW * T, xL = OX + 3 * T, xR = OX + (COLS - 3) * T;
+      const corr = mk(W, H), cg = corr.getContext('2d');
+      cg.fillStyle = '#fff'; cg.fillRect(0, ty0, xL + 30, T); cg.fillRect(xR - 30, ty0, W - xR + 30, T);
+      const fc = mk(W, H), fcg = fc.getContext('2d'); fcg.drawImage(floor, 0, 0); fcg.drawImage(corr, 0, 0);
+      const clipSides = (cv) => { const g2 = cv.getContext('2d'); g2.clearRect(xL, 0, xR - xL, H); return cv; };
+
       const c = mk(W, H), g = c.getContext('2d');
       g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
-      // podwójna granatowa ramka: granat – biel – granat – beż
-      g.drawImage(tint(dilate(floor, 22), '#16256C'), 0, 0);
-      g.drawImage(tint(dilate(floor, 13), '#FFFFFF'), 0, 0);
-      g.drawImage(tint(dilate(floor, 7), '#16256C'), 0, 0);
-      const fl = tint(dilate(floor, 2), '#F7E9DC');
-      g.drawImage(fl, 0, 0);
-      // bramy tunelu po bokach (kolumny + łuk) i strzałki «»
+      // podwójna granatowa ramka: granat – biel (w korytarzu: jasny brąz) – granat – beż
+      g.drawImage(tint(dilate(fc, 22), '#16256C'), 0, 0);
+      g.drawImage(tint(dilate(fc, 13), '#FFFFFF'), 0, 0);
+      g.drawImage(clipSides(tint(dilate(corr, 13), '#D9AE7E')), 0, 0);
+      g.drawImage(tint(dilate(fc, 7), '#16256C'), 0, 0);
+      g.drawImage(tint(dilate(floor, 2), '#F7E9DC'), 0, 0);
+      g.drawImage(clipSides(tint(dilate(corr, 2), '#FFFFFF')), 0, 0);
+
+      // arkady: granatowy blok, dwie błękitne kolumny (głowica, trzon, baza), biały łuk w jasnobrązowej obwódce
+      const gw = Math.round(T * 1.6);
       [0, 1].forEach((side) => {
-        const gx = side ? OX + (COLS - 2) * T + T / 2 : OX + T * 1.5, gy = OY + TUNNEL_ROW * T;
-        g.save(); g.translate(gx, gy);
-        g.fillStyle = '#16256C';
-        g.fillRect(-T * 0.62, 4, 12, T - 8); g.fillRect(T * 0.62 - 12, 4, 12, T - 8);
-        g.fillRect(-T * 0.72, 2, T * 0.32, 8); g.fillRect(T * 0.4, 2, T * 0.32, 8);
-        g.fillRect(-T * 0.72, T - 10, T * 0.32, 8); g.fillRect(T * 0.4, T - 10, T * 0.32, 8);
-        g.strokeStyle = '#C9A27A'; g.lineWidth = 4;
-        g.beginPath(); g.moveTo(-T * 0.32, T - 8); g.lineTo(-T * 0.32, T * 0.42); g.arc(0, T * 0.42, T * 0.32, Math.PI, 0); g.lineTo(T * 0.32, T - 8); g.stroke();
-        g.restore();
         g.save();
-        g.fillStyle = '#16256C'; g.font = '700 46px "Halis GR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(side ? '»' : '«', side ? W - 18 : 18, gy + T / 2 + 2);
+        if (side) { g.translate(W, 0); g.scale(-1, 1); }
+        const x1 = xL - 2, x0 = x1 - gw, top = ty0 - 24, bot = ty0 + T + 24;
+        g.fillStyle = '#16256C'; g.beginPath(); g.roundRect(x0, top, gw, bot - top, 4); g.fill();
+        g.fillStyle = '#3F7CC4'; g.fillRect(x0 + 4, top + 4, gw - 8, 6);
+        [x0 + 20, x1 - 20].forEach((cx) => {
+          g.fillStyle = '#3F7CC4';
+          g.fillRect(cx - 15, top + 10, 30, 11);
+          g.fillRect(cx - 9, top + 21, 18, bot - top - 42);
+          g.fillRect(cx - 15, bot - 21, 30, 11);
+          g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(cx - 9, top + 21, 5, bot - top - 42);
+        });
+        const mx = (x0 + x1) / 2, ow = gw - 74, ar = ow / 2, spring = ty0 + T * 0.36, floorY = bot - 10;
+        g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.moveTo(mx - ar, floorY); g.lineTo(mx - ar, spring); g.arc(mx, spring, ar, Math.PI, 0); g.lineTo(mx + ar, floorY); g.closePath(); g.fill();
+        g.fillStyle = '#D9AE7E'; g.fillRect(mx - ar, floorY - 10, ow, 10);
+        g.strokeStyle = '#D9AE7E'; g.lineWidth = 6; g.lineCap = 'butt';
+        g.beginPath(); g.moveTo(mx - ar - 5, floorY); g.lineTo(mx - ar - 5, spring); g.arc(mx, spring, ar + 5, Math.PI, 0); g.lineTo(mx + ar + 5, floorY); g.stroke();
+        g.lineWidth = 5;
+        g.beginPath(); g.moveTo(mx - ar - 16, spring); g.lineTo(mx - ar, spring); g.moveTo(mx + ar, spring); g.lineTo(mx + ar + 16, spring); g.stroke();
+        // strzałki «
+        g.strokeStyle = '#16256C'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+        const cy = ty0 + T / 2;
+        [16, 34].forEach((ax) => { g.beginPath(); g.moveTo(ax + 14, cy - 15); g.lineTo(ax, cy); g.lineTo(ax + 14, cy + 15); g.stroke(); });
         g.restore();
       });
 
