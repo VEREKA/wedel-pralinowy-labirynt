@@ -224,3 +224,14 @@ img.wp { border-radius: 50%; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--gold
 .tab .pc { font-size: 24px; font-weight: 400; letter-spacing: .01em; line-height: 1; margin-top: 15px; }
 /* tło zawsze czysto białe – bez winiety */
 #vignette { display: none !important; }
+
+.tab { padding-top: 43px; }
+.hud-logo { width: 184px; }
+.tab .pc { font-size: 22.8px; letter-spacing: 0; margin-top: 14px; }
+.tab { padding-top: 40px; }
+.hud-logo { margin-left: -4px; }
+.tab .pc { font-size: 21.4px; margin-top: 12px; }
+.tab { padding-top: 46px; }
+.hud-logo { margin-left: 0; width: 186px; }
+.tab .pc { font-size: 24.4px; margin-top: 21px; }
+.tab .pc { margin-top: 22px; }
