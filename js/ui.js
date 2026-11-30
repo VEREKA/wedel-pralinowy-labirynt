@@ -87,6 +87,7 @@
   }
 
   // ---------- nakładki ----------
+  let selHero = 0;
   let screen = 'none';
   let screenTimer = null;
   function show(html, name) {
@@ -102,14 +103,15 @@
     game.state = 'idle';
     resetHud();
     const heroes = HEROES.map((h, i) =>
-      '<button class="hero-card" data-hero="' + i + '"><canvas class="pv" data-pv="hero" data-i="' + i + '" width="240" height="240"></canvas>' +
-      '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div><span class="play">GRAJ ▸</span></button>').join('');
+      '<button class="hero-card' + (i === selHero ? ' sel' : '') + '" data-hero="' + i + '"><span class="chk"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>' +
+      '<canvas class="pv" data-pv="hero" data-i="' + i + '" width="240" height="240"></canvas>' +
+      '<div class="nm">' + h.name + '</div><div class="ds">' + h.desc + '</div></button>').join('');
     const enemies = ENEMIES.map((e, i) =>
       '<div class="foe"><div class="foe-pic"><canvas class="pv" data-pv="ghost" data-i="' + i + '" width="150" height="150"></canvas></div><b>' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
     const pts = [
       [flat('pellet', '', 84), '10', 'ziarenko kakao'],
       [flat('praline', 'box_hazelnut', 84), '30', 'pralina'],
-      [flat('bonbon', '', 84), '50', 'bonbon – trufle zastygają'],
+      [flat('bonbon', '', 84), '50', 'bonbon'],
       ['<canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas>', '200–1600', 'złapana trufla'],
       ['<img src="assets/img/bonus_krem.webp" alt="">', '500+', 'bonus w centrum']
     ].map(([ic, v, d]) => '<div class="pt"><div class="pt-ic">' + ic + '</div><span class="pt-v">' + v + '</span><span class="pt-d">' + d + '</span></div>').join('');
@@ -117,12 +119,18 @@
       '<div class="screen start">' + BRAND('seal') +
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
-      '<section class="sec sec-points"><div class="sec-head">1 · Zbieraj</div><div class="pts">' + pts + '</div></section>' +
-      '<section class="sec sec-foes"><div class="sec-head">2 · Uważaj na łakome trufle</div><div class="foes">' + enemies + '</div></section>' +
-      '<section class="sec sec-heroes"><div class="sec-head">Wybierz bohatera i graj</div><div class="heroes">' + heroes + '</div></section>' +
-      '<button class="btn gold" id="toBoard">🏆 Ranking</button>' +
+      '<div class="h2 pick">Wybierz bohatera</div>' +
+      '<div class="heroes">' + heroes + '</div>' +
+      '<section class="sec sec-points"><div class="sec-head">1 • Zbieraj</div><div class="pts">' + pts + '</div></section>' +
+      '<section class="sec sec-foes"><div class="sec-head">2 • Uważaj na łakome trufle</div><div class="foes">' + enemies + '</div></section>' +
+      '<button class="btn play" id="play">Graj <svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg></button>' +
+      '<button class="btn ghost rank" id="toBoard">Ranking</button>' +
       '</div>', 'start');
-    overlay.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', () => { Sfx.init(); Sfx.click(); startGame(+b.dataset.hero); }));
+    overlay.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', () => {
+      Sfx.init(); Sfx.click(); selHero = +b.dataset.hero;
+      overlay.querySelectorAll('[data-hero]').forEach((x) => x.classList.toggle('sel', x === b));
+    }));
+    $('play').addEventListener('click', () => { Sfx.init(); Sfx.click(); startGame(selHero); });
     $('toBoard').addEventListener('click', () => { Sfx.init(); Sfx.click(); showBoard(-1, true); });
     // ukryty reset rankingu: przytrzymaj pieczęć 170 lat przez 5 s
     let lp = null;
@@ -261,7 +269,7 @@
     const d = KEYMAP[e.key];
     if (d) { game.setDir(d, true); e.preventDefault(); }
     else if (e.key === 'm' || e.key === 'M') toggleMute();
-    else if ((e.key === 'Enter' || e.key === ' ') && screen === 'start') { Sfx.init(); startGame(0); }
+    else if ((e.key === 'Enter' || e.key === ' ') && screen === 'start') { Sfx.init(); startGame(selHero); }
     else if ((e.key === 'Enter' || e.key === ' ') && screen === 'intro') overlay.querySelector('.screen').click();
   });
   window.addEventListener('keyup', (e) => { if (KEYMAP[e.key]) game.releaseDir(); });

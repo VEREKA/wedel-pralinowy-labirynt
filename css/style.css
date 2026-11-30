@@ -235,3 +235,38 @@ img.wp { border-radius: 50%; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--gold
 .hud-logo { margin-left: 0; width: 186px; }
 .tab .pc { font-size: 24.4px; margin-top: 21px; }
 .tab .pc { margin-top: 22px; }
+
+/* ---------- ekran startowy v2: wybór bohatera → zasady → GRAJ ---------- */
+.screen.start .title-script { font-size: 96px; margin-top: 0; }
+.screen.start .title-caps { font-size: 78px; }
+.screen.start .subtitle { font-size: 27px; margin-top: 8px; }
+.h2.pick { margin-top: 26px; font-size: 32px; letter-spacing: .12em; }
+.screen.start .heroes { margin-top: 18px; gap: 24px; }
+.screen.start .hero-card { position: relative; width: 318px; padding: 8px 8px 20px; border-radius: 30px; background: #FFFFFF; border: 5px solid transparent;
+  box-shadow: 0 0 0 2px rgba(22,37,108,.10), 0 10px 22px rgba(22,37,108,.14); }
+.screen.start .hero-card.sel { border-color: var(--gold-deep); background: #FFFBF3; box-shadow: 0 10px 22px rgba(201,162,78,.35); }
+.hero-card .chk { position: absolute; right: 12px; top: 12px; width: 52px; height: 52px; border-radius: 50%; background: var(--navy); display: none; place-items: center; z-index: 2; }
+.hero-card.sel .chk { display: grid; }
+.hero-card .chk svg { width: 32px; height: 32px; fill: none; stroke: #FFFFFF; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.screen.start .hero-card canvas.pv { width: 210px; height: 210px; margin: -6px 0 -8px; }
+.screen.start .hero-card .nm { font-size: 40px; }
+.screen.start .hero-card .ds { font-size: 22px; }
+.screen.start .sec { width: 1000px; border-radius: 30px; padding: 46px 20px 22px; }
+.screen.start .sec-points { margin-top: 50px; background: #FFFFFF; box-shadow: 0 0 0 4px var(--navy); }
+.screen.start .sec-points .sec-head { background: #FFFFFF; color: var(--navy); box-shadow: none; padding: 4px 26px; font-size: 32px; letter-spacing: .08em; }
+.screen.start .sec-points .pt-ic { width: 104px; height: 104px; background: none; box-shadow: none; }
+.screen.start .pt-v { padding: 4px 22px; border-radius: 24px; font-size: 32px; }
+.screen.start .pt-d { font-size: 22px; color: var(--navy); }
+.screen.start .sec-foes { margin-top: 50px; background: var(--navy); box-shadow: none; }
+.screen.start .sec-foes .sec-head { background: var(--gold); color: var(--navy); box-shadow: none; font-size: 30px; letter-spacing: .08em; padding: 10px 36px; }
+.screen.start .foe-pic { background: #FFFFFF; box-shadow: none; width: 136px; height: 136px; }
+.screen.start .foe b { font-size: 36px; }
+.screen.start .foe span { font-size: 23px; }
+.btn.play { margin-top: 34px; width: 1000px; height: 136px; border-radius: 68px; font-size: 60px; letter-spacing: .08em; color: var(--navy);
+  background: linear-gradient(180deg, #F3DCA8, var(--gold) 45%, var(--gold-deep)); box-shadow: 0 10px 0 #A8842F, 0 20px 30px rgba(22,37,108,.2);
+  display: flex; align-items: center; justify-content: center; gap: 22px; }
+.btn.play:active { transform: translateY(7px); box-shadow: 0 3px 0 #A8842F; }
+.btn.play svg { width: 52px; height: 52px; fill: var(--navy); }
+.btn.ghost.rank { margin-top: 26px; min-width: 300px; height: 72px; font-size: 26px; border-width: 3px; }
+.screen.start .pt-v { white-space: nowrap; padding: 4px 18px; }
+.screen.start .pts { grid-template-columns: 1fr 1fr 1fr 1.25fr 1.15fr; gap: 6px; }
