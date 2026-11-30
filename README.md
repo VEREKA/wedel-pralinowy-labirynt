@@ -12,6 +12,9 @@ Gra zręcznościowa w labiryncie (gatunek „maze chase”) dla trucka BN'26. Ek
 
 Szybki podgląd bez kiosku: otwórz `index.html` w Chrome.
 
+## Styl (v5)
+Jasny styl według makiety: biały ekran, granatowy pasek z zakładką na logo E.Wedel / Pijalnie Czekolady, beżowa podłoga labiryntu w podwójnej granatowej ramce, ścianki jak błękitne bloczki 3D, domek „PIJALNIA”, bramy tunelu z «», brązowe ziarenka kakao, czekoladowe bonbony (power-up) i płaskie czekoladowe duszki. Cała plansza jest rysowana w kodzie (ostra w każdej rozdzielczości); zdjęcia pralin z katalogu są na kartach miast.
+
 ## Sterowanie
 - Tylko gesty: przesunięcie palca w prawo = skręt w prawo (działa na całym ekranie, bez odrywania palca można wykonywać kolejne gesty).
 - Krótkie stuknięcie obok praliny też skręca w tę stronę.
@@ -52,7 +55,7 @@ Gra zapamiętuje kierunek wciśnięty tuż przed zakrętem, więc pralina płynn
 ```
 index.html
 css/style.css
-js/mazes.js    – 5 labiryntów 17×25 (zwalidowane przez tools/mazes2.py)
+js/mazes.js    – 5 labiryntów 15×19 (zwalidowane przez tools/mazes3.py)
 js/data.js     – praliny, miasta, bohaterowie, przeciwnicy, punktacja
 js/audio.js    – dźwięki z Web Audio API (bez plików mp3)
 js/game.js     – silnik: ruch, AI, kolizje, efekty, rendering

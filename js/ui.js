@@ -63,11 +63,26 @@
     const L = LEVELS[game.levelIdx];
     stage.style.setProperty('--accent', L.accent);
     $('levelLabel').innerHTML = '<span class="city">' + L.city + '</span><span class="lvl">Poziom ' + (game.levelIdx + 1) + ' / ' + LEVELS.length + '</span>';
-    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => '<img class="wp" src="assets/img/whole_' + d + '.webp" alt="">').join('');
+    $('levelDots').innerHTML = L.dots.slice(0, 4).map((d) => flat('praline', d, 104)).join('');
+    paintFlat($('levelDots'));
   }
   function resetHud() {
     $('score').textContent = '0';
     $('best').textContent = fmt(best());
+  }
+
+  // nagłówek marki (granatowy pasek z zakładką i logo) – na każdym ekranie
+  const BRAND = (id) => '<div class="brand"><div class="band"></div><div class="panel"></div><div class="tab"' + (id ? ' id="' + id + '"' : '') + '>' +
+    '<img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel"><span class="pc">PIJALNIE CZEKOLADY</span></div></div>';
+  const flat = (kind, arg, size) => '<canvas class="fl" data-fl="' + kind + '" data-arg="' + (arg || '') + '" width="' + size + '" height="' + size + '"></canvas>';
+  function paintFlat(root) {
+    (root || document).querySelectorAll('canvas.fl').forEach((c) => {
+      const g = c.getContext('2d'), k = c.dataset.fl;
+      const im = k === 'praline' ? Game.sprites.praline(c.dataset.arg) : k === 'bonbon' ? Game.sprites.bonbon() : Game.sprites.pellet(-0.5);
+      const s = Math.min(c.width / im.width, c.height / im.height);
+      g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
+    });
   }
 
   // ---------- nakładki ----------
@@ -77,6 +92,7 @@
     clearTimeout(screenTimer);
     overlay.innerHTML = html;
     overlay.classList.add('show');
+    paintFlat(overlay);
     screen = name;
   }
   function hide() { clearTimeout(screenTimer); overlay.classList.remove('show'); overlay.innerHTML = ''; screen = 'none'; }
@@ -90,8 +106,7 @@
     const enemies = ENEMIES.map((e) =>
       '<div class="it"><canvas class="pv" data-pv="ghost" data-i="' + ENEMIES.indexOf(e) + '" width="150" height="150"></canvas><b style="font-size:28px">' + e.name + '</b><span>' + e.desc + '</span></div>').join('');
     show(
-      '<div class="screen">' +
-      '<img class="seal" id="seal" src="assets/img/seal_170.webp" alt="170 lat E.Wedel">' +
+      '<div class="screen">' + BRAND('seal') +
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
       '<div class="rule"></div>' +
@@ -100,9 +115,9 @@
       '<div class="tap">Dotknij bohatera, aby zagrać</div>' +
       '<div class="rule"></div>' +
       '<div class="legend" style="grid-template-columns:repeat(5,1fr)">' +
-      '<div class="it"><svg class="bean" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6.4" fill="#E3C27A"/><path d="M5.6 12.6Q12 10 18.4 12.6" stroke="#7A5220" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><b>10</b><span>ziarenko kakao</span></div>' +
-      '<div class="it"><img class="wp" src="assets/img/whole_box_hazelnut.webp" alt=""><b>30</b><span>pralina</span></div>' +
-      '<div class="it"><img src="assets/img/powerup.webp" alt=""><b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
+      '<div class="it">' + flat('pellet', '', 92) + '<b>10</b><span>ziarenko kakao</span></div>' +
+      '<div class="it">' + flat('praline', 'box_hazelnut', 92) + '<b>30</b><span>pralina</span></div>' +
+      '<div class="it">' + flat('bonbon', '', 92) + '<b>50</b><span>piramida pralin –<br>trufle zastygają</span></div>' +
       '<div class="it"><canvas class="pv" data-pv="fright" data-i="0" width="110" height="110"></canvas><b>200–1600</b><span>zastygła trufla</span></div>' +
       '<div class="it"><img src="assets/img/bonus_krem.webp" alt=""><b>500+</b><span>bonus na środku</span></div>' +
       '</div>' +
@@ -142,9 +157,9 @@
     game.state = 'idle';
     const prs = L.dots.map((d, k) => '<div class="pr" style="animation-delay:' + (0.25 + k * 0.12) + 's"><img class="wp" src="assets/img/whole_' + d + '.webp" alt=""></div>').join('');
     show(
-      '<div class="screen glass" style="--accent:' + L.accent + '">' +
-      '<div class="city-icon" style="color:' + L.accent + '"><svg viewBox="0 0 200 200">' + CITY_ICONS[L.icon] + '</svg></div>' +
-      '<div class="lvl-tag">Poziom ' + (i + 1) + ' z ' + LEVELS.length + '</div>' +
+      '<div class="screen glass">' + BRAND() +
+      '<div class="city-icon"><svg viewBox="0 0 200 200">' + CITY_ICONS[L.icon] + '</svg></div>' +
+      '<div class="lvl-tag pill">Poziom ' + (i + 1) + ' z ' + LEVELS.length + '</div>' +
       '<div class="city-name">' + L.city + '</div>' +
       '<div class="group-name">' + L.group + '</div>' +
       '<div class="motif">' + L.motif + '</div>' +
@@ -174,7 +189,7 @@
       ];
       const kb = '<div class="kbd">' + rows.map((r, i) => '<div class="r' + (i === 3 ? ' pl' : '') + '">' + r.map((c) => '<button data-k="' + c + '">' + c + '</button>').join('') + '</div>').join('') +
         '<div class="r"><button class="wide" data-k="del" style="flex:0 0 230px">⌫ Usuń</button><button class="wide" data-k=" ">Spacja</button><button class="wide ok" data-k="ok" style="flex:0 0 300px">Zapisz</button></div></div>';
-      show('<div class="screen">' + head +
+      show('<div class="screen">' + BRAND() + head +
         '<div class="result-label">Twój wynik</div><div class="result">' + fmt(score) + '</div>' +
         '<p class="note" style="margin-top:6px">Jesteś w pierwszej dziesiątce! Wpisz swój nick:</p>' +
         '<div class="name-field" id="nameField"></div>' +
@@ -209,7 +224,7 @@
       // auto-zapis przy porzuceniu ekranu
       showEnd.autoSave = () => { if (name.trim()) addEntry(name.trim(), score, reached); };
     } else {
-      show('<div class="screen">' + head +
+      show('<div class="screen">' + BRAND() + head +
         '<div class="result-label">Twój wynik</div><div class="result">' + fmt(score) + '</div>' +
         boardHtml(-1, 5) +
         '<button class="btn" id="again">Zagraj ponownie</button>' +
@@ -227,9 +242,8 @@
   }
 
   function showBoard(hl, fromStart) {
-    show('<div class="screen">' +
-      '<img class="seal" src="assets/img/seal_170.webp" alt="" style="width:200px;margin-top:70px">' +
-      '<div class="title-script" style="font-size:120px">Ranking</div>' +
+    show('<div class="screen">' + BRAND() +
+      '<div class="title-script" style="font-size:120px;margin-top:30px">Ranking</div>' +
       '<div class="h2">Najlepsi łasuchowie</div>' +
       boardHtml(hl) +
       '<button class="btn" id="again">' + (fromStart ? 'Wróć' : 'Zagraj ponownie') + '</button>' +
@@ -315,7 +329,7 @@
     overlay.querySelectorAll('canvas.pv').forEach((cv) => {
       const g = cv.getContext('2d'), i = +cv.dataset.i, kind = cv.dataset.pv;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-      const k = kind === 'hero' ? 2.55 : kind === 'ghost' ? 1.75 : 1.3;
+      const k = kind === 'hero' ? 2.2 : kind === 'ghost' ? 1.7 : 1.3;
       g.setTransform(k, 0, 0, k, cv.width / 2 - k * X0, cv.height / 2 - k * Y0 + (kind === 'hero' ? 0 : 6 * k));
       game.state = 'preview'; game.inputDir = null;
       if (kind === 'hero') {

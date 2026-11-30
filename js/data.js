@@ -36,23 +36,23 @@ window.LEVELS = [
   { city: 'Warszawa', icon: 'warszawa', group: 'Klasyczne trufle', motif: 'Pałac Kultury i Nauki',
     accent: '#E3C27A', accent2: '#8C6A2E',
     dots: ['pyr_caramel', 'pyr_dark', 'box_dark', 'box_hazelnut'],
-    playerSpeed: 5.1, ghostSpeed: 4.1, fright: 7, release: [0, 1.5, 5, 9], bonus: { img: 'bonus_krem', pts: 500 } },
+    playerSpeed: 4.69, ghostSpeed: 3.77, fright: 7, release: [0, 1.5, 5, 9], bonus: { img: 'bonus_krem', pts: 500 } },
   { city: 'Kraków', icon: 'krakow', group: 'Praliny owocowe', motif: 'Kościół Mariacki',
     accent: '#EE9AB8', accent2: '#8E2F53',
     dots: ['box_raspberry', 'box_pink', 'pyr_yelred', 'pyr_orange'],
-    playerSpeed: 5.25, ghostSpeed: 4.5, fright: 6, release: [0, 1.2, 4, 7], bonus: { img: 'bonus_krem', pts: 700 } },
+    playerSpeed: 4.83, ghostSpeed: 4.14, fright: 6, release: [0, 1.2, 4, 7], bonus: { img: 'bonus_krem', pts: 700 } },
   { city: 'Poznań', icon: 'poznan', group: 'Praliny orzechowe', motif: 'Ratusz z koziołkami',
     accent: '#BFD27A', accent2: '#56702A',
     dots: ['box_nuts', 'box_chopped', 'box_hazelnut', 'pyr_stripes'],
-    playerSpeed: 5.4, ghostSpeed: 5.1, fright: 5, release: [0, 1, 3, 6], bonus: { img: 'bonus_krem', pts: 1000 } },
+    playerSpeed: 4.97, ghostSpeed: 4.69, fright: 5, release: [0, 1, 3, 6], bonus: { img: 'bonus_krem', pts: 1000 } },
   { city: 'Wrocław', icon: 'wroclaw', group: 'Trufle z polewą', motif: 'Krasnale',
     accent: '#F6E9CC', accent2: '#9C8460',
     dots: ['pyr_purple', 'box_purple', 'box_purple2', 'pyr_stripes'],
-    playerSpeed: 5.6, ghostSpeed: 5.4, fright: 4, release: [0, 0.8, 2.5, 5], bonus: { img: 'bonus_krem', pts: 2000 } },
+    playerSpeed: 5.15, ghostSpeed: 4.97, fright: 4, release: [0, 0.8, 2.5, 5], bonus: { img: 'bonus_krem', pts: 2000 } },
   { city: 'Trójmiasto', icon: 'trojmiasto', group: 'Edycja limitowana', motif: 'Rybki z Bałtyku',
     accent: '#F08A72', accent2: '#9A2E24',
     dots: ['pyr_orange', 'box_pink', 'box_raspberry', 'pyr_caramel', 'box_nuts'],
-    playerSpeed: 5.75, ghostSpeed: 5.75, fright: 4, release: [0, 0.6, 2, 4], bonus: { img: 'seal_170', pts: 5000 } }
+    playerSpeed: 5.29, ghostSpeed: 5.29, fright: 4, release: [0, 0.6, 2, 4], bonus: { img: 'seal_170', pts: 5000 } }
 ];
 
 window.HEROES = [
@@ -63,10 +63,10 @@ window.HEROES = [
 
 // Przeciwnicy: 4 całe trufle, każda z innym charakterem AI
 window.ENEMIES = [
-  { id: 'wisnia', img: 'enemy_wisnia', name: 'Wiśniak', ai: 'chase', color: '#E2384D', choc: ['#4A2516', '#24100A'], desc: 'goni wprost', corner: [15, -3] },
-  { id: 'malina', img: 'enemy_malina', name: 'Malinka', ai: 'ambush', color: '#F49AC1', choc: ['#4C2618', '#25110A'], desc: 'zachodzi od przodu', corner: [1, -3] },
-  { id: 'porzeczka', img: 'enemy_porzeczka', name: 'Porzeczka', ai: 'patrol', color: '#C79BE6', choc: ['#7A4529', '#3E200F'], desc: 'patroluje ulice', corner: [15, 27] },
-  { id: 'marakuja', img: 'enemy_marakuja', name: 'Marakuja', ai: 'shy', color: '#F2C230', choc: ['#4A2516', '#24100A'], desc: 'płochliwa', corner: [1, 27] }
+  { id: 'wisnia', img: 'enemy_wisnia', name: 'Wiśniak', ai: 'chase', color: '#E2384D', choc: ['#4A2516', '#2F160B'], desc: 'goni wprost', corner: [13, -3] },
+  { id: 'malina', img: 'enemy_malina', name: 'Malinka', ai: 'ambush', color: '#F49AC1', choc: ['#8A4A2A', '#663418'], desc: 'zachodzi od przodu', corner: [1, -3] },
+  { id: 'porzeczka', img: 'enemy_porzeczka', name: 'Porzeczka', ai: 'patrol', color: '#C79BE6', choc: ['#B9773F', '#925928'], desc: 'patroluje ulice', corner: [13, 21] },
+  { id: 'marakuja', img: 'enemy_marakuja', name: 'Marakuja', ai: 'shy', color: '#F2C230', choc: ['#EAD7AE', '#C9B286'], desc: 'płochliwa', corner: [1, 21] }
 ];
 
 window.SCORES = { dot: 10, praline: 30, power: 50, ghosts: [200, 400, 800, 1600], extraLifeAt: [10000, 30000] };

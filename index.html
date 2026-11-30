@@ -19,20 +19,17 @@
   </div>
 
   <header id="hud">
-    <img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel">
-    <div class="hud-score">
-      <span class="lbl">Wynik</span>
-      <span id="score">0</span>
+    <div class="band"></div>
+    <div class="panel"></div>
+    <div class="tab">
+      <img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel">
+      <span class="pc">PIJALNIE CZEKOLADY</span>
     </div>
-    <div class="hud-best">
-      <span class="lbl">Rekord</span>
-      <span id="best">0</span>
-    </div>
-    <div class="hud-row">
-      <div id="lives" class="lives"></div>
-      <div id="levelLabel" class="level-label"></div>
-      <div id="levelDots" class="level-dots"></div>
-    </div>
+    <div class="hud-score"><span class="lbl">Wynik</span><span id="score">0</span></div>
+    <div class="hud-best"><span class="lbl">Rekord</span><span id="best">0</span></div>
+    <div id="levelLabel" class="level-label"></div>
+    <div class="shelf left"><div id="lives" class="lives"></div></div>
+    <div class="shelf right"><div id="levelDots" class="level-dots"></div></div>
   </header>
 
   <button id="mute" class="mute" aria-label="Wycisz dźwięk"></button>

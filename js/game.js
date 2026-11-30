@@ -1,16 +1,17 @@
 // Silnik gry: labirynt, ruch z buforem gestu i ścinaniem zakrętów, AI trufli, punkty, efekty, rendering.
 // Logika działa ze stałym krokiem (240 Hz) – tempo jest identyczne na ekranach 60/120/144 Hz.
 (function () {
-  const T = 62, COLS = 17, ROWS = 25, OX = 13, OY = 262;
+  const T = 68, COLS = 15, ROWS = 19, OX = 30, OY = 452;
+  const SC = T / 62; // skala postaci względem pierwotnej siatki
   const W = 1080, H = 1920;
   const STEP = 1 / 240;
   const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
   const DIR_ORDER = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
-  const HOUSE = { door: { x: 8, y: 9 }, exit: { x: 8, y: 8 }, slots: [{ x: 8, y: 8 }, { x: 7, y: 10 }, { x: 8, y: 10 }, { x: 9, y: 10 }] };
-  const MID_X = 8;
-  const PLAYER_START = { x: 8, y: 16 };
-  const BONUS_POS = { x: 8, y: 12 };
-  const TUNNEL_ROW = 10;
+  const HOUSE = { door: { x: 7, y: 8 }, exit: { x: 7, y: 7 }, slots: [{ x: 7, y: 7 }, { x: 6, y: 9 }, { x: 7, y: 9 }, { x: 8, y: 9 }], row: 9, box: { x0: 5, y0: 8, x1: 9, y1: 10 } };
+  const MID_X = 7;
+  const PLAYER_START = { x: 7, y: 15 };
+  const BONUS_POS = { x: 7, y: 11 };
+  const TUNNEL_ROW = 9;
   const MODE_SCHEDULE = [7, 20, 7, 20, 5, 20, 5, Infinity];
 
   // --- strojenie rozgrywki ---
@@ -106,8 +107,8 @@
     if (CACHE.chev) return CACHE.chev;
     const c = mk(48, 48), g = c.getContext('2d');
     g.translate(24, 24);
-    g.strokeStyle = '#FFF0C2'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.shadowColor = '#E3C27A'; g.shadowBlur = 10;
+    g.strokeStyle = '#16256C'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.shadowColor = 'rgba(255,255,255,0.9)'; g.shadowBlur = 6;
     g.beginPath(); g.moveTo(-6, -11); g.lineTo(6, 0); g.lineTo(-6, 11); g.stroke();
     CACHE.chev = c;
     return c;
@@ -124,44 +125,101 @@
     return c;
   }
 
-  // Duża pralina-punkt: całe zdjęcie praliny w złotej papilotce (jak przegródka w bombonierce)
+  // --- pomocnicze: maski ----------------------------------------------------
+  function dilate(mask, r) {
+    const c = mk(mask.width, mask.height), g = c.getContext('2d');
+    const n = r > 8 ? 28 : 16;
+    g.drawImage(mask, 0, 0);
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; g.drawImage(mask, Math.cos(a) * r, Math.sin(a) * r); }
+    return c;
+  }
+  function tint(mask, color) {
+    const c = mk(mask.width, mask.height), g = c.getContext('2d');
+    g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  // Płaskie praliny (styl ilustracji): baza + dekoracja, w białej papilotce
+  const FLAT = {
+    box_hazelnut: { base: '#7A4529', deco: 'nut', c: '#F1DDB5' },
+    box_nuts: { base: '#4A2516', deco: 'bits', c: '#E9D2A6' },
+    box_raspberry: { base: '#8A4A2A', deco: 'bits', c: '#E2557A' },
+    box_chopped: { base: '#8A4A2A', deco: 'bits', c: '#D9B17A' },
+    box_pink: { base: '#4A2516', deco: 'swirl', c: '#F49AC1' },
+    box_purple: { base: '#4A2516', deco: 'lines', c: '#B98AD8' },
+    box_purple2: { base: '#7A4529', deco: 'lines', c: '#B98AD8' },
+    box_dark: { base: '#3A1C0E', deco: 'line', c: '#6B3A1E' },
+    pyr_caramel: { base: '#B8743E', deco: 'swirl', c: '#5A2D17' },
+    pyr_dark: { base: '#4A2516', deco: 'line', c: '#2A140A' },
+    pyr_orange: { base: '#8A4A2A', deco: 'loop', c: '#F0A24A' },
+    pyr_yelred: { base: '#9A5A30', deco: 'stripes', c: '#F2C230', c2: '#E2384D' },
+    pyr_stripes: { base: '#8A4A2A', deco: 'lines', c: '#F3E6CF' }
+  };
   function pralineSprite(kind) {
-    const key = 'pral_' + kind;
+    const key = 'fpral_' + kind;
     if (CACHE[key]) return CACHE[key];
-    const S = 56, c = mk(S, S), g = c.getContext('2d'), m = S / 2;
-    g.fillStyle = 'rgba(0,0,0,0.38)';
-    g.beginPath(); g.ellipse(m, m + 6, 21, 7, 0, 0, TAU); g.fill();
-    const n = 16; g.beginPath();
-    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU, rr = i % 2 ? 22 : 24.5; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
-    g.closePath();
-    const pg = g.createRadialGradient(m - 7, m - 8, 3, m, m, 25);
-    pg.addColorStop(0, '#FFF3CF'); pg.addColorStop(0.55, '#E3C27A'); pg.addColorStop(1, '#9A7432');
-    g.fillStyle = pg; g.fill();
-    g.fillStyle = '#3A2112'; g.beginPath(); g.arc(m, m, 19.5, 0, TAU); g.fill();
-    const im = scaled('whole_' + kind, 38);
-    g.drawImage(im, m - 19, m - 19, 38, 38);
-    // połysk
-    g.fillStyle = 'rgba(255,255,255,0.18)';
-    g.beginPath(); g.ellipse(m - 7, m - 9, 7, 4, -0.6, 0, TAU); g.fill();
+    const f = FLAT[kind] || { base: '#6B3A1E', deco: 'line', c: '#3A1C0E' };
+    const S = 52, c = mk(S, S), g = c.getContext('2d'), m = S / 2;
+    g.fillStyle = 'rgba(120,80,50,0.25)'; g.beginPath(); g.ellipse(m, m + 6, 19, 7, 0, 0, TAU); g.fill();
+    const n = 14; g.beginPath();
+    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU, rr = i % 2 ? 18.5 : 21; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
+    g.closePath(); g.fillStyle = '#FFFFFF'; g.fill(); g.strokeStyle = '#E3D0BA'; g.lineWidth = 1.5; g.stroke();
+    const rg = g.createRadialGradient(m - 4, m - 5, 2, m, m, 15);
+    rg.addColorStop(0, shade(f.base, 0.25)); rg.addColorStop(1, f.base);
+    g.fillStyle = rg; g.beginPath(); g.arc(m, m, 15, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.arc(m, m, 15, 0, TAU); g.clip();
+    g.strokeStyle = f.c; g.fillStyle = f.c; g.lineCap = 'round'; g.lineWidth = 2.6;
+    if (f.deco === 'nut') { g.beginPath(); g.ellipse(m, m - 1, 6, 7, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.ellipse(m + 2, m + 1, 3, 5, 0, 0, TAU); g.fill(); }
+    else if (f.deco === 'bits') { [[-6, -5], [3, -7], [7, 1], [-2, 2], [-7, 5], [4, 7]].forEach(([dx, dy]) => g.fillRect(m + dx - 2, m + dy - 2, 4.2, 3.6)); }
+    else if (f.deco === 'swirl') { g.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2.6, rr = 1.5 + i / 24 * 9; i ? g.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr) : g.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); } g.stroke(); }
+    else if (f.deco === 'lines') { for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(m - 16, m + k * 5 - 6); g.quadraticCurveTo(m, m + k * 5 + 4, m + 16, m + k * 5 - 6); g.stroke(); } }
+    else if (f.deco === 'loop') { g.beginPath(); g.ellipse(m - 2, m - 2, 6, 9, 0.5, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(m + 2, m + 4); g.lineTo(m + 10, m + 12); g.stroke(); }
+    else if (f.deco === 'stripes') { g.beginPath(); g.moveTo(m - 4, m - 16); g.lineTo(m - 4, m + 16); g.moveTo(m + 3, m - 16); g.lineTo(m + 3, m + 16); g.stroke(); g.strokeStyle = f.c2; g.beginPath(); g.moveTo(m - 16, m + 1); g.lineTo(m + 16, m - 3); g.stroke(); }
+    else { g.beginPath(); g.moveTo(m, m - 15); g.lineTo(m, m + 15); g.stroke(); }
+    g.restore();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(m - 5, m - 7, 5, 2.6, -0.6, 0, TAU); g.fill();
+    CACHE[key] = c;
+    return c;
+  }
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16); let r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255;
+    r = Math.round(r + (255 - r) * k); gg = Math.round(gg + (255 - gg) * k); b = Math.round(b + (255 - b) * k);
+    return 'rgb(' + r + ',' + gg + ',' + b + ')';
+  }
+
+  // Drobny punkt: brązowe ziarenko kakao
+  function pelletSprite(rot) {
+    const key = 'fpel' + rot.toFixed(2);
+    if (CACHE[key]) return CACHE[key];
+    const c = mk(30, 30), g = c.getContext('2d');
+    g.translate(15, 15); g.rotate(rot);
+    const lg = g.createLinearGradient(-6, -8, 6, 8);
+    lg.addColorStop(0, '#A9653A'); lg.addColorStop(1, '#7A3F1D');
+    g.fillStyle = lg; g.beginPath(); g.ellipse(0, 0, 7, 10, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#C9895A'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0.5, -7.5); g.quadraticCurveTo(-2.2, 0, 0.5, 7.5); g.stroke();
     CACHE[key] = c;
     return c;
   }
 
-  // Drobny punkt: złote ziarenko kakao
-  function pelletSprite(rot) {
-    const key = 'pel' + rot;
-    if (CACHE[key]) return CACHE[key];
-    const c = mk(24, 24), g = c.getContext('2d');
-    g.translate(12, 12); g.rotate(rot);
-    g.shadowColor = 'rgba(255,215,130,0.7)'; g.shadowBlur = 6;
-    const lg = g.createLinearGradient(-6, -4, 6, 4);
-    lg.addColorStop(0, '#FFF0C2'); lg.addColorStop(0.5, '#E3C27A'); lg.addColorStop(1, '#A47A2E');
-    g.fillStyle = lg;
-    g.beginPath(); g.ellipse(0, 0, 6.5, 4.6, 0, 0, TAU); g.fill();
-    g.shadowBlur = 0;
-    g.strokeStyle = 'rgba(110,70,20,0.75)'; g.lineWidth = 1.3; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-4.5, 0.4); g.quadraticCurveTo(0, -1.4, 4.5, 0.4); g.stroke();
-    CACHE[key] = c;
+  // Power-up: duży czekoladowy bonbon (jak w rogach makiety)
+  function bonbonSprite() {
+    if (CACHE.bonbon) return CACHE.bonbon;
+    const c = mk(80, 80), g = c.getContext('2d');
+    g.translate(40, 44);
+    g.fillStyle = 'rgba(120,80,50,0.28)'; g.beginPath(); g.ellipse(0, 22, 28, 8, 0, 0, TAU); g.fill();
+    g.beginPath();
+    g.moveTo(-30, 18); g.bezierCurveTo(-32, -6, -18, -24, 0, -26); g.bezierCurveTo(18, -24, 32, -6, 30, 18);
+    g.quadraticCurveTo(0, 26, -30, 18); g.closePath();
+    const lg = g.createLinearGradient(-30, -26, 30, 20);
+    lg.addColorStop(0, '#7A3F1D'); lg.addColorStop(0.6, '#4A2213'); lg.addColorStop(1, '#2E1409');
+    g.fillStyle = lg; g.fill();
+    g.strokeStyle = 'rgba(255,220,190,0.35)'; g.lineWidth = 2.4; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(0, -6 + i * 7, 22 - i * 7, 6 - i * 1.5, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }
+    g.fillStyle = '#5A2B15'; g.beginPath(); g.ellipse(0, -24, 7, 5, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.ellipse(-13, -10, 6, 3.4, -0.7, 0, TAU); g.fill();
+    CACHE.bonbon = c;
     return c;
   }
 
@@ -277,35 +335,129 @@
       this.freezeT = 0;
     }
 
-    // --- warstwy statyczne (rysowane raz) ----------------------------------
-    buildBackground() {
-      const c = mk(W, H), g = c.getContext('2d');
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, '#15246A'); grd.addColorStop(0.5, '#101C58'); grd.addColorStop(1, '#0A1442');
-      g.fillStyle = grd; g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(227,194,122,0.05)'; g.lineWidth = 2;
-      for (let i = -H; i < W + H; i += 90) {
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H, H); g.stroke();
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i - H, H); g.stroke();
+    // --- warstwy statyczne (rysowane raz na poziom) ------------------------
+    // Styl makiety: jasne tło, beżowa podłoga, podwójna granatowa ramka, niebieskie bloczki 3D
+    classify() {
+      const out = [], house = HOUSE.box;
+      for (let y = 0; y < ROWS; y++) {
+        out.push([]);
+        for (let x = 0; x < COLS; x++) {
+          const w = this.grid[y][x] === 1 || this.grid[y][x] === 2;
+          const edge = y === 0 || y === ROWS - 1 || x === 0 || x === COLS - 1;
+          const side = (x <= 3 || x >= COLS - 4) && y >= HOUSE.row - 3 && y <= HOUSE.row + 3;
+          const inHouse = x >= house.x0 && x <= house.x1 && y >= house.y0 && y <= house.y1;
+          out[y].push(!w ? (this.grid[y][x] === 3 ? 'house' : 'floor') : inHouse ? 'house' : (edge || side) ? 'out' : 'wall');
+        }
       }
-      g.save();
-      g.font = '210px "October Storm", cursive';
-      g.fillStyle = 'rgba(255,255,255,0.045)';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.translate(W / 2, OY + ROWS * T / 2); g.rotate(-0.25);
-      g.fillText(this.level.city, 0, 0);
-      g.restore();
-      this.wallCanvas = this.renderWalls(this.level.accent, this.level.accent2);
-      if (!this.layers) this.wallFlash = this.renderWalls('#FFFFFF', '#CCCCCC');
-      g.drawImage(this.wallCanvas, 0, 0);
-      this.bg = c;
-      if (this.layers) {
-        const lb = this.layers.bg.getContext('2d'); lb.clearRect(0, 0, W, H); lb.drawImage(c, 0, 0);
-        const lg = this.layers.glow.getContext('2d'); lg.clearRect(0, 0, W, H); lg.drawImage(this.wallCanvas, 0, 0);
-      }
+      return out;
     }
 
-    // Wszystkie zwykłe praliny na jednej warstwie; zjedzona = wymazanie kawałka warstwy
+    buildBackground() {
+      const cls = this.classify();
+      const isK = (x, y, k) => y >= 0 && y < ROWS && x >= 0 && x < COLS && cls[y][x] === k;
+      const notOut = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && cls[y][x] !== 'out';
+      // maska podłogi (wszystko poza "zewnętrzem"), z zaokrąglonymi wypukłymi narożnikami
+      const floor = mk(W, H), fg = floor.getContext('2d');
+      fg.fillStyle = '#fff'; fg.beginPath();
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (!notOut(x, y)) continue;
+        const x0 = OX + x * T, y0 = OY + y * T, R = 26;
+        const L = !notOut(x - 1, y), Rr = !notOut(x + 1, y), U = !notOut(x, y - 1), D = !notOut(x, y + 1);
+        const tunnel = y === TUNNEL_ROW && (x === 0 || x === COLS - 1);
+        fg.roundRect(x0 - (tunnel && x === 0 ? OX + 4 : 0), y0, T + (tunnel && x === COLS - 1 ? OX + 4 : 0), T,
+          tunnel ? 0 : [L && U ? R : 0, Rr && U ? R : 0, Rr && D ? R : 0, L && D ? R : 0]);
+      }
+      fg.fill();
+      // maska bloczków ścian
+      const walls = mk(W, H), wg = walls.getContext('2d');
+      const inset = 10, rad = 14;
+      wg.fillStyle = '#fff'; wg.beginPath();
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (!isK(x, y, 'wall')) continue;
+        const x0 = OX + x * T, y0 = OY + y * T;
+        // ściana dotykająca ramki "wrasta" w nią
+        const conn = (dx, dy) => isK(x + dx, y + dy, 'wall') || isK(x + dx, y + dy, 'out');
+        const L = conn(-1, 0) ? 0 : inset, Rr = conn(1, 0) ? 0 : inset, U = conn(0, -1) ? 0 : inset, D = conn(0, 1) ? 0 : inset;
+        const r = (a, b) => (a && b ? rad : 0);
+        wg.roundRect(x0 + L, y0 + U, T - L - Rr, T - U - D, [r(L, U), r(Rr, U), r(Rr, D), r(L, D)]);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([dx, dy]) => {
+          if (conn(dx, 0) && conn(0, dy) && !conn(dx, dy)) wg.rect(dx < 0 ? x0 : x0 + T - inset, dy < 0 ? y0 : y0 + T - inset, inset, inset);
+        });
+      }
+      wg.fill();
+      // bloczki nie mogą wychodzić poza podłogę
+      wg.globalCompositeOperation = 'destination-in'; wg.drawImage(floor, 0, 0); wg.globalCompositeOperation = 'source-over';
+
+      const c = mk(W, H), g = c.getContext('2d');
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
+      // podwójna granatowa ramka: granat – biel – granat – beż
+      g.drawImage(tint(dilate(floor, 22), '#16256C'), 0, 0);
+      g.drawImage(tint(dilate(floor, 13), '#FFFFFF'), 0, 0);
+      g.drawImage(tint(dilate(floor, 7), '#16256C'), 0, 0);
+      const fl = tint(dilate(floor, 2), '#F7E9DC');
+      g.drawImage(fl, 0, 0);
+      // bramy tunelu po bokach (kolumny + łuk) i strzałki «»
+      [0, 1].forEach((side) => {
+        const gx = side ? OX + (COLS - 2) * T + T / 2 : OX + T * 1.5, gy = OY + TUNNEL_ROW * T;
+        g.save(); g.translate(gx, gy);
+        g.fillStyle = '#16256C';
+        g.fillRect(-T * 0.62, 4, 12, T - 8); g.fillRect(T * 0.62 - 12, 4, 12, T - 8);
+        g.fillRect(-T * 0.72, 2, T * 0.32, 8); g.fillRect(T * 0.4, 2, T * 0.32, 8);
+        g.fillRect(-T * 0.72, T - 10, T * 0.32, 8); g.fillRect(T * 0.4, T - 10, T * 0.32, 8);
+        g.strokeStyle = '#C9A27A'; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(-T * 0.32, T - 8); g.lineTo(-T * 0.32, T * 0.42); g.arc(0, T * 0.42, T * 0.32, Math.PI, 0); g.lineTo(T * 0.32, T - 8); g.stroke();
+        g.restore();
+        g.save();
+        g.fillStyle = '#16256C'; g.font = '700 46px "Halis GR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(side ? '»' : '«', side ? W - 18 : 18, gy + T / 2 + 2);
+        g.restore();
+      });
+
+      // bloczki 3D: cień, obrys, spód, wierzch, połysk
+      const off = 7;
+      g.drawImage(tint(walls, 'rgba(140,95,60,0.20)'), 0, 12);
+      const both = mk(W, H), bg2 = both.getContext('2d'); bg2.drawImage(walls, 0, 0); bg2.drawImage(walls, 0, off);
+      g.drawImage(tint(dilate(both, 3.5), '#1B2F6E'), 0, 0);
+      g.drawImage(tint(walls, '#2C68A6'), 0, off);
+      const top = tint(walls, '#4E93D0');
+      g.drawImage(top, 0, 0);
+      const hl = mk(W, H), hg = hl.getContext('2d');
+      hg.drawImage(walls, 0, 0); hg.globalCompositeOperation = 'destination-out'; hg.drawImage(walls, 4, 5);
+      g.drawImage(tint(hl, 'rgba(255,255,255,0.55)'), 0, 0);
+      const sheen = mk(W, H), sg = sheen.getContext('2d');
+      sg.drawImage(walls, 0, 0); sg.globalCompositeOperation = 'source-in';
+      const lg = sg.createLinearGradient(0, OY, 0, OY + ROWS * T);
+      lg.addColorStop(0, 'rgba(255,255,255,0.16)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      sg.fillStyle = lg; sg.fillRect(0, 0, W, H);
+      g.drawImage(sheen, 0, 0);
+
+      // domek Pijalni: biały, z granatowym obrysem i drzwiami u góry
+      const hb = HOUSE.box;
+      const hx = OX + hb.x0 * T + 8, hy = OY + hb.y0 * T + 10, hw = (hb.x1 - hb.x0 + 1) * T - 16, hh = (hb.y1 - hb.y0 + 1) * T - 20;
+      g.fillStyle = 'rgba(140,95,60,0.18)'; g.beginPath(); g.roundRect(hx, hy + 10, hw, hh, 30); g.fill();
+      g.fillStyle = '#16256C'; g.beginPath(); g.roundRect(hx, hy, hw, hh, 30); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(hx + 8, hy + 8, hw - 16, hh - 16, 22); g.fill();
+      g.strokeStyle = '#16256C'; g.lineWidth = 2; g.beginPath(); g.roundRect(hx + 16, hy + 16, hw - 32, hh - 32, 16); g.stroke();
+      const dx = OX + HOUSE.door.x * T;
+      g.fillStyle = '#F7E9DC'; g.fillRect(dx + 4, hy - 2, T - 8, 24);
+      g.fillStyle = '#16256C'; g.fillRect(dx - 2, hy, 8, 20); g.fillRect(dx + T - 6, hy, 8, 20);
+      g.fillStyle = '#4E93D0'; g.strokeStyle = '#1B2F6E'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(dx + 6, hy + 4, T - 12, 9, 4); g.fill(); g.stroke();
+      g.save();
+      g.font = '700 30px "Halis GR", sans-serif'; g.fillStyle = '#16256C'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.letterSpacing = '4px';
+      g.fillText('PIJALNIA', W / 2 + 2, OY + (hb.y1 + 0.42) * T);
+      g.restore();
+
+      this.bg = c;
+      this.wallCanvas = tint(walls, '#FFFFFF');
+      if (this.layers) {
+        const lb = this.layers.bg.getContext('2d'); lb.clearRect(0, 0, W, H); lb.drawImage(c, 0, 0);
+        const lgl = this.layers.glow.getContext('2d'); lgl.clearRect(0, 0, W, H); lgl.drawImage(this.wallCanvas, 0, 0);
+      } else this.wallFlash = this.wallCanvas;
+    }
+
+    // Wszystkie zwykłe punkty na jednej warstwie; zjedzony = wymazanie kawałka warstwy
     buildDotLayer() {
       const c = this.layers ? this.layers.dots : (this.dotLayer || mk(W, H));
       const g = c.getContext('2d');
@@ -313,60 +465,10 @@
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         const d = this.dots[y][x];
         if (d !== 1 && d !== 3) continue;
-        const im = d === 3 ? pralineSprite(this.dotKind[y][x]) : pelletSprite(((x * 3 + y * 5) % 4) * 0.8);
+        const im = d === 3 ? pralineSprite(this.dotKind[y][x]) : pelletSprite(((x * 3 + y * 5) % 4) * 0.35 - 0.5);
         g.drawImage(im, Math.round(px(x) - im.width / 2), Math.round(py(y) - im.height / 2));
       }
       this.dotLayer = c;
-    }
-
-    renderWalls(accent, accent2) {
-      const c = mk(W, H), g = c.getContext('2d');
-      const wall = (x, y) => y >= 0 && y < ROWS && x >= 0 && x < COLS && this.grid[y][x] === 1;
-      const shapes = (inset, rad) => {
-        g.beginPath();
-        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-          if (!wall(x, y)) continue;
-          const x0 = OX + x * T, y0 = OY + y * T;
-          const L = wall(x - 1, y) ? 0 : inset, R = wall(x + 1, y) ? 0 : inset;
-          const U = wall(x, y - 1) ? 0 : inset, D = wall(x, y + 1) ? 0 : inset;
-          const r = (a, b) => (a && b ? rad : 0);
-          g.roundRect(x0 + L, y0 + U, T - L - R, T - U - D, [r(L, U), r(R, U), r(R, D), r(L, D)]);
-          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([dx, dy]) => {
-            if (wall(x + dx, y) && wall(x, y + dy) && !wall(x + dx, y + dy)) {
-              g.rect(dx < 0 ? x0 : x0 + T - inset, dy < 0 ? y0 : y0 + T - inset, inset, inset);
-            }
-          });
-        }
-      };
-      g.save();
-      g.shadowColor = accent; g.shadowBlur = 26;
-      const lg = g.createLinearGradient(0, OY, W, OY + ROWS * T);
-      lg.addColorStop(0, accent); lg.addColorStop(0.45, '#FFF3CF'); lg.addColorStop(0.55, accent); lg.addColorStop(1, accent2);
-      g.fillStyle = lg; shapes(6, 14); g.fill();
-      g.restore();
-      const ig = g.createLinearGradient(0, OY, 0, OY + ROWS * T);
-      ig.addColorStop(0, '#2A3FA0'); ig.addColorStop(1, '#1A2A7E');
-      g.fillStyle = ig; shapes(11, 10); g.fill();
-      g.save(); shapes(11, 10); g.clip();
-      g.strokeStyle = 'rgba(227,194,122,0.13)'; g.lineWidth = 1.5;
-      for (let i = -H; i < W + H; i += 22) {
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H, H); g.stroke();
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i - H, H); g.stroke();
-      }
-      const sh = g.createLinearGradient(0, OY, 0, OY + ROWS * T);
-      sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = sh; g.fillRect(0, 0, W, H);
-      g.restore();
-      const d = HOUSE.door;
-      g.fillStyle = accent;
-      g.beginPath(); g.roundRect(OX + d.x * T + 6, OY + d.y * T + T / 2 - 4, T - 12, 8, 4); g.fill();
-      g.save();
-      g.font = '700 21px "Halis GR", sans-serif';
-      g.fillStyle = accent; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.letterSpacing = '7px';
-      g.fillText('PIJALNIA', W / 2 + 3, OY + 11.5 * T + 1);
-      g.restore();
-      return c;
     }
 
     // --- sterowanie --------------------------------------------------------
@@ -446,7 +548,7 @@
         if (after !== before && after > 0) Sfx.count(after);
         if (this.readyT <= 0) {
           this.state = 'play'; Sfx.go();
-          this.popup(W / 2, py(12), 'START!', '#FFF3CF', 70, 0.8);
+          this.popup(W / 2, py(11.5), 'START!', '#16256C', 70, 0.8);
         }
       } else if (this.state === 'clear') {
         this.clearT -= dt;
@@ -544,11 +646,11 @@
     eat(tx, ty, d) {
       this.dots[ty][tx] = 0; this.dotsLeft--; this.dotsEaten++;
       if (d === 1 || d === 3) {
-        (this.layers ? this.layers.dots : this.dotLayer).getContext('2d').clearRect(px(tx) - 29, py(ty) - 29, 58, 58);
+        (this.layers ? this.layers.dots : this.dotLayer).getContext('2d').clearRect(px(tx) - T / 2 + 2, py(ty) - T / 2 + 2, T - 4, T - 4);
         if (d === 3) {
           this.addScore(SCORES.praline); Sfx.praline();
           this.crumbs(px(tx), py(ty), 9, this.level.accent);
-          this.burst(px(tx), py(ty), 6, '#FFF0C2');
+          this.burst(px(tx), py(ty), 6, '#E8C88A');
         } else {
           this.addScore(SCORES.dot); Sfx.chomp();
           this.crumbs(px(tx), py(ty), 3, this.level.accent);
@@ -557,8 +659,8 @@
         this.powers = this.powers.filter((q) => q.x !== tx || q.y !== ty);
         this.addScore(SCORES.power); Sfx.power();
         this.startFright();
-        this.burst(px(tx), py(ty), 26, this.level.accent);
-        this.popup(px(tx), py(ty) - 30, '+' + SCORES.power, '#FFF3CF');
+        this.burst(px(tx), py(ty), 26, '#E8C88A');
+        this.popup(px(tx), py(ty) - 30, '+' + SCORES.power, '#16256C');
       }
       if (this.bonusSpawns.length && this.dotsEaten >= this.bonusSpawns[0]) {
         this.bonusSpawns.shift();
@@ -587,7 +689,7 @@
         case 'ambush': return { x: ptx + p.face.x * 4, y: pty + p.face.y * 4 };
         case 'shy': return Math.hypot(g.x - p.x, g.y - p.y) > 6 ? { x: ptx, y: pty } : { x: def.corner[0], y: def.corner[1] };
         case 'patrol': {
-          const way = [[2, 3], [14, 3], [14, 21], [2, 21], [8, 14]];
+          const way = [[1, 1], [13, 1], [13, 17], [1, 17], [7, 13]];
           const w = way[g.patrolIdx % way.length];
           if (Math.hypot(g.x - w[0], g.y - w[1]) < 2.5 || g.patrolT > 9) { g.patrolIdx++; g.patrolT = 0; }
           if (!this.scatter && Math.hypot(g.x - p.x, g.y - p.y) < 5) return { x: ptx, y: pty };
@@ -625,8 +727,8 @@
       }
       if (g.state === 'entering') {
         const sp = TUNE.enterSpeed * dt;
-        if (g.y < 10 - 0.01) { g.y += Math.min(sp, 10 - g.y); g.dir = DIRS.down; }
-        else { g.y = 10; g.fright = false; g.state = 'leaving'; }
+        if (g.y < HOUSE.row - 0.01) { g.y += Math.min(sp, HOUSE.row - g.y); g.dir = DIRS.down; }
+        else { g.y = HOUSE.row; g.fright = false; g.state = 'leaving'; }
         return;
       }
       if (g.state === 'eaten') {
@@ -638,7 +740,7 @@
       let sp = L.ghostSpeed;
       if (g.fright) sp = TUNE.frightSpeed;
       else if (g.idx === 0 && this.levelIdx >= 2 && this.dotsLeft < 25) sp += 0.4; // Wiśniak przyspiesza pod koniec – od Poznania
-      if (Math.round(g.y) === TUNNEL_ROW && (g.x < 3 || g.x > 13)) sp = Math.min(sp, TUNE.tunnelSpeed);
+      if (Math.round(g.y) === TUNNEL_ROW && (g.x < 2.5 || g.x > 11.5)) sp = Math.min(sp, TUNE.tunnelSpeed);
       this.advance(g, sp * dt, (e) => {
         const random = e.fright || (e.def.ai === 'patrol' && Math.random() < TUNE.patrolRandom);
         return this.ghostChoose(e, this.ghostTarget(e), random);
@@ -662,7 +764,7 @@
             this.burst(px(g.x), py(g.y), 22, g.def.color);
             this.puddle(px(g.x), py(g.y) + 18, g.def.choc[0]);
             this.popup(px(g.x), py(g.y) - 24, '+' + pts, g.def.color, 50);
-            if (mult > 1) this.popup(px(g.x), py(g.y) - 78, '×' + mult, '#FFF3CF', 64, 0.9);
+            if (mult > 1) this.popup(px(g.x), py(g.y) - 78, '×' + mult, '#16256C', 64, 0.9);
             this.freezeT = 0.5;
           } else {
             this.state = 'dying'; this.player.dead = 0.001; Sfx.death();
@@ -677,7 +779,7 @@
     levelClear() {
       this.state = 'clear'; this.clearT = 2.4;
       Sfx.levelClear();
-      for (let i = 0; i < 40; i++) this.burst(rand(100, 980), rand(400, 1600), 1, i % 2 ? this.level.accent : '#FFF3CF');
+      for (let i = 0; i < 40; i++) this.burst(rand(100, 980), rand(400, 1600), 1, i % 2 ? '#E8C88A' : '#4E93D0');
     }
 
     addScore(n) {
@@ -686,7 +788,7 @@
       const next = TUNE.extraLives[this.livesGiven];
       if (next != null && before < next && this.score >= next) {
         this.livesGiven++; this.lives++; Sfx.extraLife();
-        this.popup(W / 2, OY + 300, 'DODATKOWE ŻYCIE!', '#FFF3CF', 56);
+        this.popup(W / 2, OY + 300, 'DODATKOWE ŻYCIE!', '#16256C', 56);
         this.hooks.onLives && this.hooks.onLives(this.lives);
       }
       this.hooks.onScore && this.hooks.onScore(this.score);
@@ -698,7 +800,7 @@
       q.on = true; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.g = gr; q.life = life; q.t = 0; q.r = r; q.c = c; q.spark = spark;
     }
     crumbs(x, y, n, accent) {
-      const cols = ['#5A3320', '#8A5A35', accent];
+      const cols = ['#5A3320', '#8A5A35', '#C9895A'];
       for (let i = 0; i < n; i++) this.emit(x, y, rand(-140, 140), rand(-200, 40), 600, rand(0.35, 0.6), rand(2.5, 5), cols[i % 3], false);
     }
     burst(x, y, n, color) {
@@ -793,7 +895,7 @@
       }
 
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 7; g.strokeStyle = 'rgba(14,26,80,0.9)';
+      g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,0.95)';
       for (const q of this.pops) {
         if (!q.on) continue;
         const k = q.t / q.life;
@@ -811,26 +913,23 @@
         // odliczanie 3-2-1
         const n = Math.max(1, Math.ceil(this.readyT / 0.8));
         const k = 1 - ((this.readyT / 0.8) - (n - 1)); // 0..1 w obrębie cyfry
-        g.save(); g.translate(W / 2, py(12.75));
+        g.save(); g.translate(W / 2, py(11.5));
         const sc = 1.5 - Math.min(k * 3, 1) * 0.5;
         g.scale(sc, sc);
         g.globalAlpha = k > 0.8 ? (1 - k) * 5 : 1;
         g.font = '700 120px "Halis GR", sans-serif';
-        g.lineWidth = 14; g.strokeStyle = '#0E1A50'; g.fillStyle = '#FFF3CF';
+        g.lineWidth = 14; g.strokeStyle = '#FFFFFF'; g.fillStyle = '#16256C';
         g.strokeText(String(n), 0, 0); g.fillText(String(n), 0, 0);
         g.restore();
       }
     }
 
     drawPowers(g) {
-      const t = this.t, glow = glowSprite(this.level.accent, 44, 4), im = scaled('powerup', 80);
+      const t = this.t, im = bonbonSprite();
       for (const q of this.powers) {
-        const cx = px(q.x), cy = py(q.y), k = 1 + Math.sin(t * 6 + q.x) * 0.08;
-        g.globalAlpha = 0.45 + Math.sin(t * 6) * 0.2;
-        g.drawImage(glow, cx - 44, cy - 44);
-        g.globalAlpha = 1;
-        g.save(); g.translate(cx, cy); g.scale(k, k); g.rotate(Math.sin(t * 3 + q.y) * 0.08);
-        g.drawImage(im, -im.width / 2, -im.height / 2 - 4);
+        const cx = px(q.x), cy = py(q.y), k = (1 + Math.sin(t * 6 + q.x) * 0.07) * SC;
+        g.save(); g.translate(cx, cy); g.scale(k, k); g.rotate(Math.sin(t * 3 + q.y) * 0.06);
+        g.drawImage(im, -40, -44);
         g.restore();
       }
     }
@@ -841,91 +940,82 @@
       if (b.t < 2 && Math.floor(b.t * 8) % 2 === 0) return;
       g.save(); g.translate(px(BONUS_POS.x), py(BONUS_POS.y) + Math.sin(this.t * 4) * 4);
       g.rotate(Math.sin(this.t * 2) * 0.1);
-      g.globalAlpha = 0.6; g.drawImage(glowSprite('#FFE7A0', 50, 4), -50, -50); g.globalAlpha = 1;
-      const im = scaled(b.img, 66);
+      g.globalAlpha = 0.7; g.drawImage(glowSprite('rgba(232,200,138,0.9)', 52, 4), -52, -52); g.globalAlpha = 1;
+      const im = scaled(b.img, 70);
       g.drawImage(im, -im.width / 2, -im.height / 2);
       g.restore();
     }
 
     drawEyes(g, r, dir, mood) {
       const lx = dir.x, ly = dir.y;
-      const ex = r * 0.3, ey = r * 0.02;
       for (let s = -1; s <= 1; s += 2) {
-        const x = s * ex + lx * r * 0.08, y = ey + ly * r * 0.06;
+        const x = s * r * 0.3 + lx * r * 0.06, y = -r * 0.12 + ly * r * 0.05;
         if (mood === 'scared') {
-          g.fillStyle = '#4A2516';
+          g.fillStyle = '#16256C';
           g.beginPath(); g.arc(x, y, r * 0.09, 0, TAU); g.fill();
           continue;
         }
-        g.save(); g.translate(x, y); g.rotate(s * 0.22);
-        g.fillStyle = '#FFFCF4';
-        g.beginPath(); g.ellipse(0, 0, r * 0.2, r * 0.25, 0, 0, TAU); g.fill();
-        g.restore();
-        g.fillStyle = '#0E1A50';
-        g.beginPath(); g.arc(x + lx * r * 0.08, y + ly * r * 0.09, r * 0.11, 0, TAU); g.fill();
         g.fillStyle = '#FFFFFF';
-        g.beginPath(); g.arc(x + lx * r * 0.08 - r * 0.04, y + ly * r * 0.09 - r * 0.05, r * 0.035, 0, TAU); g.fill();
-        g.strokeStyle = '#1A0B05'; g.lineWidth = r * 0.085; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(x - s * r * 0.17, y - r * 0.19); g.lineTo(x + s * r * 0.2, y - r * 0.37); g.stroke();
+        g.beginPath(); g.ellipse(x, y, r * 0.19, r * 0.24, 0, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(60,30,15,0.35)'; g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = '#2A1A10';
+        g.beginPath(); g.arc(x + lx * r * 0.08, y + ly * r * 0.09, r * 0.1, 0, TAU); g.fill();
       }
       if (mood === 'scared') {
-        g.strokeStyle = '#4A2516'; g.lineWidth = r * 0.07; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.strokeStyle = '#16256C'; g.lineWidth = r * 0.07; g.lineCap = 'round'; g.lineJoin = 'round';
         g.beginPath();
-        for (let i = 0; i <= 6; i++) { const xx = -r * 0.3 + i * r * 0.1, yy = r * 0.28 + (i % 2 ? -r * 0.05 : r * 0.03); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+        for (let i = 0; i <= 6; i++) { const xx = -r * 0.3 + i * r * 0.1, yy = r * 0.24 + (i % 2 ? -r * 0.05 : r * 0.03); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
         g.stroke();
       }
     }
 
-    // Roztapiająca się trufla: góra = zdjęcie całej trufli, dół spływa czekoladą
+    // Płaski czekoladowy duszek (styl makiety) z polewą w kolorze postaci
     drawGhost(g, gh) {
-      const r = 30;
+      const r = 27;
       let cx = px(gh.x), cy = py(gh.y);
-      if (gh.state === 'house') cy += Math.sin(gh.bob * 5) * 5;
+      if (gh.state === 'house') cy += Math.sin(gh.bob * 5) * 4;
       g.save();
-      g.translate(cx, cy - 9);
-      if (gh.state === 'eaten' || gh.state === 'entering') {
-        this.drawEyes(g, r, gh.dir, 'angry');
-        g.restore(); return;
-      }
-      const t = this.t * 7 + gh.idx * 1.7;
-      let variant = '', choc = gh.def.choc;
+      g.translate(cx, cy); g.scale(SC, SC);
+      if (gh.state === 'eaten' || gh.state === 'entering') { this.drawEyes(g, r, gh.dir, 'angry'); g.restore(); return; }
+      const t = this.t * 8 + gh.idx * 1.7;
+      let body = gh.def.choc[0], dark = gh.def.choc[1], scared = false;
       if (gh.fright) {
         const flashing = this.frightT < 2 && Math.floor(this.frightT * 5) % 2 === 0;
-        variant = flashing ? 'flash' : 'fright';
-        choc = flashing ? FLASH_CHOC : FRIGHT_CHOC;
-      } else {
-        g.globalAlpha = 0.5;
-        const gl = glowSprite(gh.def.color, r * 1.55, r * 0.5);
-        g.drawImage(gl, -gl.width / 2, 4 - gl.height / 2);
-        g.globalAlpha = 1;
+        body = flashing ? '#FFFFFF' : '#BFD9F2'; dark = flashing ? '#DDE7F3' : '#8FB6DD'; scared = true;
+        g.rotate(Math.sin(this.t * 20 + gh.idx) * 0.08);
       }
-      g.fillStyle = 'rgba(5,10,40,0.45)';
-      g.beginPath(); g.ellipse(0, r * 1.55, r * 0.9, r * 0.18, 0, 0, TAU); g.fill();
-      const bottom = r * 1.42;
-      g.beginPath();
-      g.moveTo(-r, 0);
-      g.lineTo(-r, bottom * 0.78);
-      for (let i = 0; i < 4; i++) {
-        const x0 = -r + (i / 4) * 2 * r, x1 = -r + ((i + 1) / 4) * 2 * r;
-        const drop = bottom + Math.sin(t + i * 1.9) * 4 + (i % 2 ? 3 : -2);
-        g.quadraticCurveTo((x0 + x1) / 2, drop + 8, x1, bottom * 0.8 + Math.cos(t + i) * 2);
+      // cień na podłodze
+      g.fillStyle = 'rgba(120,80,50,0.22)';
+      g.beginPath(); g.ellipse(0, r * 1.08, r * 0.95, r * 0.2, 0, 0, TAU); g.fill();
+      const body_ = () => {
+        g.beginPath();
+        g.moveTo(-r, r * 0.95);
+        g.lineTo(-r, -r * 0.05);
+        g.arc(0, -r * 0.05, r, Math.PI, 0);
+        g.lineTo(r, r * 0.95);
+        const n = 4;
+        for (let i = 0; i < n; i++) {
+          const x0 = r - (i / n) * 2 * r, x1 = r - ((i + 1) / n) * 2 * r, wob = Math.sin(t + i * 1.6) * 2.5;
+          g.quadraticCurveTo((x0 + x1) / 2, r * 0.62 + wob, x1, r * 0.95);
+        }
+        g.closePath();
+      };
+      body_();
+      g.fillStyle = body; g.fill();
+      if (scared) { g.strokeStyle = '#16256C'; g.lineWidth = 2.5; g.stroke(); }
+      // cieniowanie z prawej i połysk z lewej
+      g.save(); body_(); g.clip();
+      g.fillStyle = dark; g.beginPath(); g.ellipse(r * 0.95, r * 0.2, r * 0.55, r * 1.4, 0, 0, TAU); g.fill();
+      if (!scared) {
+        // polewa w kolorze postaci (identyfikacja)
+        g.strokeStyle = gh.def.color; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath();
+        for (let i = 0; i <= 8; i++) { const xx = -r + i * r / 4, yy = -r * 0.62 + (i % 2 ? 5 : -3); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+        g.stroke();
       }
-      g.lineTo(r, 0); g.closePath();
-      g.fillStyle = skirtGrad(r, choc); g.fill();
-      g.strokeStyle = 'rgba(255,240,220,0.18)'; g.lineWidth = 3; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(-r * 0.72, r * 0.6); g.quadraticCurveTo(-r * 0.78, r * 0.95, -r * 0.6, r * 1.2); g.stroke();
-      if (!gh.fright) {
-        const dp = (this.t * 0.9 + gh.idx * 0.37) % 1;
-        g.fillStyle = choc[0]; g.globalAlpha = 1 - dp;
-        g.beginPath(); g.ellipse((gh.idx % 2 ? 0.35 : -0.3) * r, bottom + 2 + dp * 14, 3.2, 4 + dp * 2, 0, 0, TAU); g.fill();
-        g.globalAlpha = 1;
-      }
-      const sq = 1 + Math.sin(t * 1.4) * 0.025;
-      g.save(); g.translate(0, -r * 0.1); g.scale(1 / sq, sq);
-      g.drawImage(scaled(gh.def.img, r * 2, variant), -r * 0.96, -r * 0.96, r * 1.92, r * 1.92);
       g.restore();
-      g.translate(0, -r * 0.06);
-      this.drawEyes(g, r, gh.dir, gh.fright ? 'scared' : 'angry');
+      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.ellipse(-r * 0.5, -r * 0.45, r * 0.18, r * 0.3, -0.5, 0, TAU); g.fill();
+      this.drawEyes(g, r, gh.dir, scared ? 'scared' : 'angry');
       g.restore();
     }
 
@@ -935,20 +1025,20 @@
       const cx = px(p.x), cy = py(p.y);
       const pw = this.frightT > 0;
       const r = pw ? 35.5 : 33;
-      g.save(); g.translate(cx, cy);
+      g.save(); g.translate(cx, cy); g.scale(SC, SC);
 
       if (this.state === 'dying') { this.drawHeroDeath(g, hero, r, Math.min(p.dead / 1.4, 1)); g.restore(); return; }
 
-      g.fillStyle = 'rgba(5,10,40,0.5)';
-      g.beginPath(); g.ellipse(0, r * 1.05, r * 0.98, r * 0.24, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(120,80,50,0.25)';
+      g.beginPath(); g.ellipse(0, r * 1.05, r * 0.98, r * 0.22, 0, 0, TAU); g.fill();
 
       if (pw) {
-        const gl = glowSprite(hero.glow, r * 1.9, r);
-        g.globalAlpha = 0.55 + Math.sin(this.t * 10) * 0.15;
+        const gl = glowSprite('rgba(232,200,138,0.95)', r * 1.9, r);
+        g.globalAlpha = 0.6 + Math.sin(this.t * 10) * 0.2;
         g.drawImage(gl, -gl.width / 2, -gl.height / 2);
         g.globalAlpha = 1;
         g.save(); g.rotate(this.t * 2.4);
-        g.fillStyle = '#FFF0C8';
+        g.fillStyle = '#E3B25A';
         for (let i = 0; i < 6; i++) {
           g.rotate(Math.PI / 3);
           g.globalAlpha = 0.6 + 0.4 * Math.sin(this.t * 12 + i);
@@ -957,7 +1047,6 @@
         g.restore();
         g.globalAlpha = 1;
       }
-
       const dir = p.face || p.dir;
       this.drawHeroBody(g, hero, r, dir, p.mouth, p.moving);
       g.restore();
@@ -965,14 +1054,13 @@
       const q = this.inputDir;
       if (q && !same(q, p.dir) && this.state === 'play') {
         const ch = chevronSprite();
-        g.save(); g.translate(cx + q.x * r * 1.8, cy + q.y * r * 1.8); g.rotate(Math.atan2(q.y, q.x));
-        g.globalAlpha = 0.55 + 0.45 * Math.sin(this.t * 14);
+        g.save(); g.translate(cx + q.x * r * 1.8 * SC, cy + q.y * r * 1.8 * SC); g.rotate(Math.atan2(q.y, q.x));
+        g.globalAlpha = 0.6 + 0.4 * Math.sin(this.t * 14);
         g.drawImage(ch, -24, -24);
         g.restore();
       }
     }
 
-    // Klin "ust" w kierunku ruchu, z lekko ząbkowanymi brzegami
     wedgePath(g, r, ang, open, bite) {
       g.beginPath();
       g.moveTo(Math.cos(ang) * r * 0.08, Math.sin(ang) * r * 0.08);
@@ -989,34 +1077,41 @@
       g.closePath();
     }
 
+    scallop(g, r, n, depth, fill, stroke) {
+      g.beginPath();
+      for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU, rr = r * (i % 2 ? 1 - depth : 1); i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      g.closePath(); g.fillStyle = fill; g.fill();
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
+    }
+
     drawHeroBody(g, hero, r, dir, mouth, moving) {
       const ang = Math.atan2(dir.y, dir.x);
       const open = 0.06 + mouth * 0.7;
       if (hero.type === 'box') {
-        // BOMBONIERKA: wieczko = pieczęć 170 lat, w otwartym klinie widać praliny w papilotkach
-        g.save(); g.rotate(this.t * 0.25);
-        const pap = papilotkaSprite(r * 0.98);
-        g.globalAlpha = 0.9; g.drawImage(pap, -pap.width / 2, -pap.height / 2); g.globalAlpha = 1;
-        g.restore();
-        // ścianka pudełka
-        g.fillStyle = '#0E1A50';
-        g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.fill();
-        // wnętrze
+        // BOMBONIERKA: granatowe wieczko ze złotym rantem i logo; w środku praliny
+        g.save(); g.rotate(this.t * 0.25); this.scallop(g, r * 1.2, 22, 0.09, '#E8C88A', '#C9A24E'); g.restore();
+        g.fillStyle = '#16256C'; g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.fill();
         g.save();
-        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.96, ang - open, ang + open); g.closePath(); g.clip();
-        const ins = scaled('box_inside', r * 2);
-        g.save(); g.rotate(ang + Math.PI / 2); g.drawImage(ins, -r, -r, r * 2, r * 2); g.restore();
-        g.fillStyle = biteShade(r); g.fillRect(-r, -r, r * 2, r * 2);
+        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.95, ang - open, ang + open); g.closePath(); g.clip();
+        g.fillStyle = '#3A1D0E'; g.fillRect(-r, -r, r * 2, r * 2);
+        g.save(); g.rotate(ang);
+        [[0.62, 0.32], [0.62, -0.32], [0.3, 0]].forEach(([d, a], i) => {
+          const im = pralineSprite(['box_hazelnut', 'pyr_caramel', 'box_raspberry'][i]);
+          g.save(); g.translate(Math.cos(a) * r * d, Math.sin(a) * r * d); g.rotate(-ang); g.drawImage(im, -15, -15, 30, 30); g.restore();
+        });
         g.restore();
-        // wieczko (pieczęć) – logo zawsze prosto, czytelne
+        g.restore();
         g.save();
         this.wedgePath(g, r * 1.02, ang, open, 0); g.clip();
-        const lid = scaled('seal_170', r * 2.12);
-        g.drawImage(lid, -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+        const lg = g.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+        lg.addColorStop(0, '#2C3F9C'); lg.addColorStop(1, '#16256C');
+        g.fillStyle = lg; g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.fill();
+        g.strokeStyle = '#E8C88A'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 0.84, 0, TAU); g.stroke();
+        const lo = scaled('logo_wedel_white', 120), w = r * 1.25, h = w * lo.height / lo.width;
+        g.drawImage(lo, -w / 2, -h / 2, w, h);
         g.restore();
-        // grubość wieczka – złota krawędź na cięciu
         if (open > 0.12) {
-          g.strokeStyle = '#F6DC97'; g.lineWidth = 2.5; g.lineCap = 'round';
+          g.strokeStyle = '#E8C88A'; g.lineWidth = 3; g.lineCap = 'round';
           g.beginPath();
           g.moveTo(0, 0); g.lineTo(Math.cos(ang + open) * r, Math.sin(ang + open) * r);
           g.moveTo(0, 0); g.lineTo(Math.cos(ang - open) * r, Math.sin(ang - open) * r);
@@ -1025,91 +1120,78 @@
         return;
       }
       if (hero.type === 'cup') {
-        // FILIŻANKA z Pijalni, widziana z góry: spodek, porcelana, ucho z tyłu, czekolada z wirem
+        // FILIŻANKA: biały spodek z granatowym rantem, błękitna filiżanka, pianka z kakaowym wirem
         const back = ang + Math.PI;
-        // spodek
-        g.fillStyle = '#F6F1E8';
-        g.beginPath(); g.arc(0, 0, r * 1.2, 0, TAU); g.fill();
-        g.strokeStyle = '#E3C27A'; g.lineWidth = 2.5;
-        g.beginPath(); g.arc(0, 0, r * 1.12, 0, TAU); g.stroke();
-        g.strokeStyle = '#16256C'; g.lineWidth = 3;
-        g.beginPath(); g.arc(0, 0, r * 1.04, 0, TAU); g.stroke();
-        // ucho
+        g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(0, 0, r * 1.18, 0, TAU); g.fill();
+        g.strokeStyle = '#16256C'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 1.16, 0, TAU); g.stroke();
+        g.strokeStyle = '#E8C88A'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r * 1.04, 0, TAU); g.stroke();
         g.save(); g.rotate(back);
-        g.fillStyle = '#FFFFFF'; g.strokeStyle = '#C9A24E'; g.lineWidth = 2;
-        g.beginPath(); g.roundRect(r * 0.72, -r * 0.2, r * 0.58, r * 0.4, r * 0.2); g.fill(); g.stroke();
-        g.fillStyle = '#F6F1E8';
-        g.beginPath(); g.roundRect(r * 0.86, -r * 0.08, r * 0.3, r * 0.16, r * 0.08); g.fill();
+        g.fillStyle = '#4E93D0'; g.strokeStyle = '#1B2F6E'; g.lineWidth = 2.5;
+        g.beginPath(); g.roundRect(r * 0.7, -r * 0.2, r * 0.6, r * 0.4, r * 0.2); g.fill(); g.stroke();
+        g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(r * 0.86, -r * 0.08, r * 0.3, r * 0.16, r * 0.08); g.fill();
         g.restore();
-        // filiżanka
-        g.fillStyle = '#FFFFFF';
-        g.beginPath(); g.arc(0, 0, r * 0.9, 0, TAU); g.fill();
-        g.strokeStyle = '#E3C27A'; g.lineWidth = 3;
-        g.beginPath(); g.arc(0, 0, r * 0.88, 0, TAU); g.stroke();
-        // czekolada
-        const cg = biteShade(r); // ciemna środkowa poświata
-        g.fillStyle = '#4A2414';
-        g.beginPath(); g.arc(0, 0, r * 0.74, 0, TAU); g.fill();
-        g.save();
-        g.beginPath(); g.arc(0, 0, r * 0.74, 0, TAU); g.clip();
-        g.fillStyle = '#6B3A1E';
-        g.beginPath(); g.arc(-r * 0.1, -r * 0.12, r * 0.6, 0, TAU); g.fill();
-        // wir kremowy – obraca się podczas jazdy
+        g.fillStyle = '#4E93D0'; g.beginPath(); g.arc(0, 0, r * 0.92, 0, TAU); g.fill();
+        g.strokeStyle = '#1B2F6E'; g.lineWidth = 2.5; g.stroke();
+        g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(0, 0, r * 0.78, 0, TAU); g.fill();
+        g.fillStyle = '#F1DFC0'; g.beginPath(); g.arc(0, 0, r * 0.7, 0, TAU); g.fill();
+        g.save(); g.beginPath(); g.arc(0, 0, r * 0.7, 0, TAU); g.clip();
         g.rotate(this.t * (moving ? 3 : 0.6));
-        g.strokeStyle = 'rgba(243,226,196,0.85)'; g.lineWidth = 3; g.lineCap = 'round';
+        g.strokeStyle = '#8A4A24'; g.lineWidth = 3.4; g.lineCap = 'round';
         g.beginPath();
-        for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 3.2, rr = r * 0.06 + i / 40 * r * 0.5; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 3.2, rr = r * 0.05 + i / 40 * r * 0.5; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
         g.stroke();
         g.restore();
-        // "siorbnięcie" – fala czekolady od strony ruchu
         g.save(); g.rotate(ang);
-        g.globalAlpha = 0.35 + mouth * 0.55;
-        g.strokeStyle = '#F3E2C4'; g.lineWidth = 3 + mouth * 3; g.lineCap = 'round';
-        g.beginPath(); g.arc(0, 0, r * (0.5 + mouth * 0.18), -0.7, 0.7); g.stroke();
+        g.globalAlpha = 0.35 + mouth * 0.6;
+        g.strokeStyle = '#6B3A1E'; g.lineWidth = 3 + mouth * 3; g.lineCap = 'round';
+        g.beginPath(); g.arc(0, 0, r * (0.48 + mouth * 0.16), -0.7, 0.7); g.stroke();
         g.globalAlpha = 1;
         g.restore();
-        // połysk porcelany
-        g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3; g.lineCap = 'round';
-        g.beginPath(); g.arc(0, 0, r * 0.81, -2.6, -1.9); g.stroke();
-        // para
-        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3;
+        g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.lineCap = 'round';
+        g.beginPath(); g.arc(0, 0, r * 0.86, -2.6, -1.9); g.stroke();
+        g.strokeStyle = 'rgba(78,147,208,0.45)'; g.lineWidth = 3;
         for (let i = 0; i < 2; i++) {
           const ph = (this.t * 0.8 + i * 0.5) % 1, sx = (i ? 8 : -8);
-          g.globalAlpha = 0.5 * (1 - ph);
+          g.globalAlpha = 0.7 * (1 - ph);
           g.beginPath(); g.moveTo(sx, -r * 0.3 - ph * 26); g.bezierCurveTo(sx + 8, -r * 0.5 - ph * 26, sx - 8, -r * 0.7 - ph * 26, sx, -r * 0.9 - ph * 26); g.stroke();
         }
         g.globalAlpha = 1;
         return;
       }
-      // TRUFLA w złotej papilotce, w ugryzieniu prawdziwe nadzienie
-      const pap = papilotkaSprite(r);
-      g.save(); g.rotate(this.t * 0.5); g.drawImage(pap, -pap.width / 2, -pap.height / 2); g.restore();
+      // TRUFLA (płaska): karbowana papilotka, czekoladowa kula z wirem, karmel w ugryzieniu
+      g.save(); g.rotate(this.t * 0.5); this.scallop(g, r * 1.2, 22, 0.1, '#FFFFFF', '#E3D0BA'); g.restore();
       g.save();
       g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r * 0.99, ang - open, ang + open); g.closePath(); g.clip();
-      g.save(); g.rotate(ang); g.drawImage(scaled(hero.fill, r * 2), -r, -r, r * 2, r * 2); g.restore();
-      g.fillStyle = biteShade(r); g.fillRect(-r, -r, r * 2, r * 2);
+      g.fillStyle = '#E3A24E'; g.fillRect(-r, -r, r * 2, r * 2);
+      g.fillStyle = '#C7812F'; g.beginPath(); g.arc(0, 0, r * 0.45, 0, TAU); g.fill();
       g.restore();
       g.save();
       this.wedgePath(g, r, ang, open, Math.min(1, mouth * 3)); g.clip();
-      g.drawImage(scaled(hero.img, r * 2), -r, -r, r * 2, r * 2);
+      const tg = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+      tg.addColorStop(0, '#B8743E'); tg.addColorStop(1, '#6E3A1C');
+      g.fillStyle = tg; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+      g.strokeStyle = '#4A2213'; g.lineWidth = 4; g.lineCap = 'round';
+      g.beginPath();
+      for (let i = 0; i <= 30; i++) { const a = i / 30 * Math.PI * 2.6 + 1, rr = r * 0.08 + i / 30 * r * 0.6; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.ellipse(-r * 0.42, -r * 0.45, r * 0.2, r * 0.12, -0.6, 0, TAU); g.fill();
       g.restore();
     }
 
     drawHeroDeath(g, hero, r, k) {
       if (hero.type === 'box') {
-        // wieczko odskakuje i kręci się, praliny się rozsypują
-        g.fillStyle = '#0E1A50'; g.globalAlpha = 1 - k;
-        g.beginPath(); g.arc(0, 0, r * (1 - k * 0.5), 0, TAU); g.fill();
+        g.globalAlpha = 1 - k;
+        g.fillStyle = '#3A1D0E'; g.beginPath(); g.arc(0, 0, r * (1 - k * 0.5), 0, TAU); g.fill();
         g.globalAlpha = 1 - k * 0.8;
         g.save(); g.translate(0, -k * 40); g.rotate(k * 9); g.scale(1, Math.cos(k * 8));
-        g.drawImage(scaled('seal_170', r * 2.12), -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+        g.fillStyle = '#16256C'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+        g.strokeStyle = '#E8C88A'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 0.84, 0, TAU); g.stroke();
         g.restore(); g.globalAlpha = 1;
-        if (k < 0.05 && !this._deathFx) { this._deathFx = true; this.burst(px(this.player.x), py(this.player.y), 24, '#E3C27A'); this.crumbs(px(this.player.x), py(this.player.y), 14, '#6B3A1E'); }
+        if (k < 0.05 && !this._deathFx) { this._deathFx = true; this.burst(px(this.player.x), py(this.player.y), 24, '#E8C88A'); this.crumbs(px(this.player.x), py(this.player.y), 14, '#6B3A1E'); }
         if (k > 0.9) this._deathFx = false;
         return;
       }
-      // filiżanka i trufla: rozlewa się / roztapia w kałużę czekolady
-      g.fillStyle = '#3B1E10'; g.globalAlpha = 0.9;
+      g.fillStyle = '#5A2B15'; g.globalAlpha = 0.85;
       g.beginPath(); g.ellipse(0, r * 0.75, r * (0.8 + k), r * (0.22 + k * 0.12), 0, 0, TAU); g.fill();
       g.globalAlpha = 1 - k * 0.5;
       g.translate(0, r * 0.75 * k);
@@ -1120,7 +1202,7 @@
 
     // ikonka bohatera (życia w HUD)
     drawHeroIcon(g, size) {
-      const r = size * 0.36;
+      const r = size * 0.34;
       g.save(); g.translate(size / 2, size / 2);
       this.drawHeroBody(g, this.hero, r, DIRS.right, 0.45, false);
       g.restore();
@@ -1130,6 +1212,7 @@
   const FRIGHT_CHOC = ['#EFE2CC', '#C9B497'];
   const FLASH_CHOC = ['#FFF8EC', '#E8D8C0'];
 
+  Game.sprites = { praline: pralineSprite, bonbon: bonbonSprite, pellet: pelletSprite };
   Game.loadImages = loadImages;
   Game.scaled = scaled;
   Game.IMG = IMG;
