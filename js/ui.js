@@ -72,7 +72,7 @@
   }
 
   // nagłówek marki (granatowy pasek z zakładką i logo) – na każdym ekranie
-  const HDR = '<svg class="hdr" viewBox="0 0 1080 262" width="1080" height="262" aria-hidden="true"><rect width="1080" height="262" fill="#16256C"/><path d="M0 262 L0 110 A64 64 0 0 1 64 46 L230 46 A40 40 0 0 1 270 86 L270 132 A100 100 0 0 0 370 232 L710 232 A100 100 0 0 0 810 132 L810 86 A40 40 0 0 1 850 46 L1016 46 A64 64 0 0 1 1080 110 L1080 262 Z" fill="#FFFFFF"/></svg>';
+  const HDR = '<svg class="hdr" viewBox="0 0 1080 262" width="1080" height="262" aria-hidden="true"><rect width="1080" height="236" fill="#16256C"/><path d="M0 262 L0 110 A64 64 0 0 1 64 46 L230 46 A40 40 0 0 1 270 86 L270 132 A100 100 0 0 0 370 232 L710 232 A100 100 0 0 0 810 132 L810 86 A40 40 0 0 1 850 46 L1016 46 A64 64 0 0 1 1080 110 L1080 262 Z" fill="#FFFFFF"/></svg>';
   const BRAND = (id) => '<div class="brand">' + HDR + '<div class="tab"' + (id ? ' id="' + id + '"' : '') + '>' +
     '<img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel"><span class="pc">PIJALNIE CZEKOLADY</span></div></div>';
   const flat = (kind, arg, size) => '<canvas class="fl" data-fl="' + kind + '" data-arg="' + (arg || '') + '" width="' + size + '" height="' + size + '"></canvas>';
@@ -117,9 +117,9 @@
       '<div class="screen start">' + BRAND('seal') +
       '<div class="title-script">Pralinowy</div><div class="title-caps">LABIRYNT</div>' +
       '<p class="subtitle">Zjedz wszystkie praliny w 5 miastach i dotrzyj do Pijalni Czekolady E.Wedel!</p>' +
-      '<section class="sec sec-heroes"><div class="sec-head">1 · Wybierz bohatera</div><div class="heroes">' + heroes + '</div></section>' +
-      '<section class="sec sec-points"><div class="sec-head">2 · Zbieraj</div><div class="pts">' + pts + '</div></section>' +
-      '<section class="sec sec-foes"><div class="sec-head">3 · Uważaj na łakome trufle</div><div class="foes">' + enemies + '</div></section>' +
+      '<section class="sec sec-points"><div class="sec-head">1 · Zbieraj</div><div class="pts">' + pts + '</div></section>' +
+      '<section class="sec sec-foes"><div class="sec-head">2 · Uważaj na łakome trufle</div><div class="foes">' + enemies + '</div></section>' +
+      '<section class="sec sec-heroes"><div class="sec-head">Wybierz bohatera i graj</div><div class="heroes">' + heroes + '</div></section>' +
       '<button class="btn gold" id="toBoard">🏆 Ranking</button>' +
       '</div>', 'start');
     overlay.querySelectorAll('[data-hero]').forEach((b) => b.addEventListener('click', () => { Sfx.init(); Sfx.click(); startGame(+b.dataset.hero); }));
@@ -174,8 +174,8 @@
     if (win) Sfx.win(); else Sfx.gameOver();
     const reached = win ? LEVELS.length - 1 : game.levelIdx;
     const head = win
-      ? '<div class="big-title">Brawo!</div><p class="note">Dotarłeś do Pijalni przez wszystkie 5 miast.</p>'
-      : '<div class="big-title">Koniec gry</div><p class="note">Dotarłeś do miasta: <b>' + LEVELS[reached].city + '</b></p>';
+      ? '<div class="big-title">Brawo!</div>'
+      : '<div class="big-title">Koniec gry</div>';
     if (qualifies(score)) {
       let name = '';
       const rows = [
