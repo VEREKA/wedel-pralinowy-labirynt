@@ -72,7 +72,7 @@
   }
 
   // nagłówek marki (granatowy pasek z zakładką i logo) – na każdym ekranie
-  const HDR = '<svg class="hdr" viewBox="0 0 1080 262" width="1080" height="262" aria-hidden="true"><rect width="1080" height="236" fill="#16256C"/><path d="M0 262 L0 110 A64 64 0 0 1 64 46 L230 46 A40 40 0 0 1 270 86 L270 132 A100 100 0 0 0 370 232 L710 232 A100 100 0 0 0 810 132 L810 86 A40 40 0 0 1 850 46 L1016 46 A64 64 0 0 1 1080 110 L1080 262 Z" fill="#FFFFFF"/></svg>';
+  const HDR = '<svg class="hdr" viewBox="0 0 1080 262" width="1080" height="262" aria-hidden="true"><rect width="1080" height="140" fill="#16256C"/><rect x="0" y="46" width="1080" height="400" rx="64" fill="#FFFFFF"/><path d="M275 0 L275 100 A70 70 0 0 0 345 170 A12 12 0 0 1 357 182 L357 184 A48 48 0 0 0 405 232 L675 232 A48 48 0 0 0 723 184 L723 182 A12 12 0 0 1 735 170 A70 70 0 0 0 805 100 L805 0 Z" fill="#16256C"/></svg>';
   const BRAND = (id) => '<div class="brand">' + HDR + '<div class="tab"' + (id ? ' id="' + id + '"' : '') + '>' +
     '<img class="hud-logo" src="assets/img/logo_wedel_white.webp" alt="E.Wedel"><span class="pc">PIJALNIE CZEKOLADY</span></div></div>';
   const flat = (kind, arg, size) => '<canvas class="fl" data-fl="' + kind + '" data-arg="' + (arg || '') + '" width="' + size + '" height="' + size + '"></canvas>';

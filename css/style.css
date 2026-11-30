@@ -49,9 +49,9 @@ button { font-family: inherit; color: inherit; border: 0; background: none; curs
 /* ---------- HUD ---------- */
 #hud { position: absolute; left: 0; top: 0; width: 1080px; height: 445px; pointer-events: none; }
 .hdr { position: absolute; left: 0; top: 0; display: block; }
-.tab { position: absolute; left: 270px; top: 0; width: 540px; height: 232px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 14px; z-index: 1; }
-.hud-logo { height: 118px; }
-.tab .pc { font-size: 30px; letter-spacing: .06em; color: #FFFFFF; margin-top: 6px; }
+.tab { position: absolute; left: 275px; top: 0; width: 530px; height: 226px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 14px; z-index: 1; }
+.hud-logo { height: 108px; }
+.tab .pc { font-size: 25px; letter-spacing: .07em; color: #FFFFFF; margin-top: 10px; }
 .hud-score, .hud-best { position: absolute; top: 186px; display: flex; flex-direction: column; z-index: 1; }
 .hud-score { left: 56px; align-items: flex-start; }
 .hud-best { right: 56px; align-items: flex-end; }
@@ -206,3 +206,14 @@ img.wp { border-radius: 50%; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--gold
 .foe b { color: #FFFFFF; font-size: 30px; margin-top: 8px; }
 .foe span { color: var(--blue-light); font-size: 21px; }
 .btn.gold { background: var(--gold); color: var(--navy); box-shadow: 0 9px 0 #B8913F, 0 16px 26px rgba(22,37,108,.2); min-width: 420px; height: 112px; font-size: 36px; margin-top: 46px; }
+
+.screen.start .sec-points { margin-top: 56px; }
+.screen.start .sec-foes { margin-top: 58px; }
+.screen.start .sec-heroes { margin-top: 56px; }
+/* jednolite nagłówki sekcji: złota pigułka w białej obwódce */
+.sec .sec-head, .sec-points .sec-head, .sec-foes .sec-head, .sec-heroes .sec-head { background: var(--gold); color: var(--navy); box-shadow: 0 0 0 6px #FFFFFF; }
+
+.screen.start .title-script { font-size: 100px; }
+.screen.start .title-caps { font-size: 82px; }
+.screen.start .sec { padding: 50px 26px 24px; }
+.screen.start .btn.gold { margin-top: 36px; height: 100px; }
