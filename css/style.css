@@ -217,3 +217,10 @@ img.wp { border-radius: 50%; box-shadow: 0 0 0 5px #FFFFFF, 0 0 0 9px var(--gold
 .screen.start .title-caps { font-size: 82px; }
 .screen.start .sec { padding: 50px 26px 24px; }
 .screen.start .btn.gold { margin-top: 36px; height: 100px; }
+
+/* zakładka z logo – wymiary zmierzone z makiety, logo z oficjalnego znaku z katalogu */
+.tab { left: 276px; width: 528px; height: 231px; justify-content: flex-start; padding-top: 46px; }
+.hud-logo { width: 186px; height: auto; }
+.tab .pc { font-size: 24px; font-weight: 400; letter-spacing: .01em; line-height: 1; margin-top: 15px; }
+/* tło zawsze czysto białe – bez winiety */
+#vignette { display: none !important; }
